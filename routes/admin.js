@@ -284,6 +284,208 @@ router.post('/categories/:id/delete', requireAuth, (req, res) => {
 });
 
 // ===== Orders Management =====
+// Temporary, admin-only Stripe recovery endpoints. The backup covers only the
+// order tables touched by the one-time import and is returned before any write.
+router.get('/orders/stripe-restore-backup', requireAuth, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    exported_at: new Date().toISOString(),
+    orders: db.findAll('orders'),
+    order_items: db.findAll('order_items'),
+    counters: {
+      orders: db.raw.counters.orders || 0,
+      order_items: db.raw.counters.order_items || 0
+    }
+  });
+});
+
+router.post('/orders/stripe-restore', requireAuth, (req, res) => {
+  const incoming = req.body && req.body.orders;
+  if (!Array.isArray(incoming) || incoming.length < 1 || incoming.length > 200) {
+    return res.status(400).json({ success: false, error: 'Invalid order import payload.' });
+  }
+
+  const seenOrderNumbers = new Set();
+  const records = [];
+  for (const row of incoming) {
+    const originalId = Number(row && row.original_id);
+    const orderNumber = String(row && row.order_number || '').trim();
+    const currency = String(row && row.currency || '').toLowerCase();
+    const totalCents = Number(row && row.total_cents);
+    const createdAt = String(row && row.created_at || '');
+    const paymentStatus = String(row && row.payment_status || '');
+    const attempts = row && row.stripe_payment_attempts;
+
+    if (!Number.isSafeInteger(originalId) || originalId < 1 ||
+        !/^ORD-\d+-[A-F0-9]+$/i.test(orderNumber) || seenOrderNumbers.has(orderNumber) ||
+        currency !== 'usd' || !Number.isSafeInteger(totalCents) || totalCents < 50 ||
+        !Number.isFinite(Date.parse(createdAt)) ||
+        !['paid', 'failed', 'pending', 'unpaid', 'refunded'].includes(paymentStatus) ||
+        !Array.isArray(attempts) || attempts.length > 500) {
+      return res.status(400).json({ success: false, error: 'Stripe order data failed validation.' });
+    }
+    seenOrderNumbers.add(orderNumber);
+
+    const safeAttempts = [];
+    for (const attempt of attempts) {
+      const chargeId = String(attempt && attempt.charge_id || '');
+      const attemptCents = Number(attempt && attempt.amount_cents);
+      const attemptCurrency = String(attempt && attempt.currency || '').toLowerCase();
+      if ((chargeId && !/^ch_[A-Za-z0-9]+$/.test(chargeId)) ||
+          !Number.isSafeInteger(attemptCents) || attemptCents < 0 ||
+          (attemptCurrency && attemptCurrency !== 'usd')) {
+        return res.status(400).json({ success: false, error: 'Stripe payment attempt failed validation.' });
+      }
+      safeAttempts.push({
+        charge_id: chargeId,
+        amount_cents: attemptCents,
+        currency: attemptCurrency || currency,
+        status: String(attempt.status || '').slice(0, 60),
+        captured: attempt.captured === true,
+        decline_reason: String(attempt.decline_reason || '').slice(0, 120),
+        seller_message: String(attempt.seller_message || '').slice(0, 500),
+        created_date: String(attempt.created_date || '').slice(0, 40)
+      });
+    }
+
+    const emails = String(row.customer_email || '').trim().slice(0, 254);
+    records.push({
+      originalId,
+      orderNumber,
+      currency,
+      totalCents,
+      createdAt: new Date(createdAt).toISOString(),
+      paymentStatus,
+      customerEmail: emails,
+      attempts: safeAttempts,
+      chargeIds: [...new Set(safeAttempts.map(a => a.charge_id).filter(Boolean))],
+      transactionId: String(row.transaction_id || '').match(/^ch_[A-Za-z0-9]+$/) ? String(row.transaction_id) : '',
+      failureCode: String(row.payment_failure_code || '').slice(0, 120),
+      failureMessage: String(row.payment_failure_message || '').slice(0, 500),
+      failureAt: String(row.payment_failure_at || '').slice(0, 40)
+    });
+  }
+
+  const existingOrders = db.findAll('orders');
+  const maxExistingId = existingOrders.reduce((max, order) => Math.max(max, Number(order.id) || 0), 0);
+  const maxIncomingId = records.reduce((max, record) => Math.max(max, record.originalId), 0);
+  let nextOverflowId = Math.max(maxExistingId, maxIncomingId) + 1;
+  const usedIds = new Set(existingOrders.map(order => Number(order.id)));
+  const originalIdCounts = records.reduce((map, record) => {
+    map.set(record.originalId, (map.get(record.originalId) || 0) + 1);
+    return map;
+  }, new Map());
+  const reservedOriginalIds = new Set(records.map(record => record.originalId));
+  const plan = [];
+
+  for (const record of records) {
+    const existing = existingOrders.find(order => order.order_number === record.orderNumber) || null;
+    if (existing && Math.round((Number(existing.total) || 0) * 100) !== record.totalCents) {
+      return res.status(409).json({
+        success: false,
+        error: 'An existing order amount differs from its Stripe record; nothing was imported.',
+        order_number: record.orderNumber
+      });
+    }
+
+    let localId = existing ? Number(existing.id) : record.originalId;
+    const duplicateOriginalId = originalIdCounts.get(record.originalId) > 1;
+    if (!existing && (usedIds.has(localId) || duplicateOriginalId)) {
+      while (usedIds.has(nextOverflowId) || reservedOriginalIds.has(nextOverflowId)) nextOverflowId += 1;
+      localId = nextOverflowId++;
+    }
+    if (!existing) usedIds.add(localId);
+    plan.push({ ...record, existing, localId });
+  }
+
+  // Server-side safety copy immediately before the first write.
+  const backup = {
+    exported_at: new Date().toISOString(),
+    orders: db.findAll('orders'),
+    order_items: db.findAll('order_items'),
+    counters: {
+      orders: db.raw.counters.orders || 0,
+      order_items: db.raw.counters.order_items || 0
+    }
+  };
+  const backupPath = path.join(__dirname, '..', 'data', 'stripe-restore-backup-' + Date.now() + '.json');
+  fs.writeFileSync(backupPath, JSON.stringify(backup, null, 2), 'utf8');
+
+  const stripeAccount = db.findAll('payment_accounts').find(account => account.type === 'stripe' && Number(account.is_default) === 1) ||
+    db.findAll('payment_accounts').find(account => account.type === 'stripe') || null;
+  let inserted = 0;
+  let updated = 0;
+
+  for (const record of plan) {
+    const existing = record.existing;
+    const refunded = record.paymentStatus === 'refunded' || Boolean(existing && existing.payment_status === 'refunded');
+    const paid = !refunded && (record.paymentStatus === 'paid' || Boolean(existing && existing.payment_status === 'paid'));
+    const attempts = record.attempts;
+    const sourceNote = 'Stripe 付款记录已导入；Stripe 导出不含商品明细。';
+    const oldNotes = String(existing && existing.notes || '').trim();
+    const notes = oldNotes.includes(sourceNote) ? oldNotes : [oldNotes, sourceNote].filter(Boolean).join('\n');
+    const data = {
+      order_number: record.orderNumber,
+      customer_id: existing ? existing.customer_id : null,
+      customer_email: existing && existing.customer_email ? existing.customer_email : record.customerEmail,
+      customer_name: existing ? existing.customer_name : '',
+      customer_phone: existing ? existing.customer_phone : '',
+      shipping_address: existing ? existing.shipping_address : '',
+      shipping_city: existing ? existing.shipping_city : '',
+      shipping_state: existing ? existing.shipping_state : '',
+      shipping_zip: existing ? existing.shipping_zip : '',
+      shipping_country: existing ? existing.shipping_country : '',
+      shipping_method: existing ? existing.shipping_method : '',
+      shipping_cost: existing ? Number(existing.shipping_cost) || 0 : 0,
+      subtotal: existing ? Number(existing.subtotal) || 0 : record.totalCents / 100,
+      tax: existing ? Number(existing.tax) || 0 : 0,
+      total: record.totalCents / 100,
+      status: existing ? (paid && existing.status === 'pending' ? 'processing' : existing.status) : (paid ? 'processing' : 'pending'),
+      payment_status: paid ? 'paid' : refunded ? 'refunded' : record.paymentStatus,
+      payment_method: 'stripe',
+      payment_account_id: existing && existing.payment_account_id ? existing.payment_account_id : (stripeAccount ? stripeAccount.id : null),
+      transaction_id: existing && existing.transaction_id ? existing.transaction_id : record.transactionId,
+      notes,
+      created_at: existing ? existing.created_at : record.createdAt,
+      migrated_from_stripe: 1,
+      stripe_original_order_id: record.originalId,
+      stripe_currency: record.currency,
+      stripe_imported: 1,
+      stripe_imported_at: new Date().toISOString(),
+      stripe_charge_ids: JSON.stringify(record.chargeIds),
+      stripe_payment_attempts: JSON.stringify(attempts),
+      payment_attempts: Math.max(Number(existing && existing.payment_attempts) || 0, attempts.length),
+      payment_failure_code: paid || refunded ? '' : record.failureCode,
+      payment_failure_decline_code: paid || refunded ? '' : record.failureCode,
+      payment_failure_message: paid || refunded ? '' : record.failureMessage,
+      payment_failure_type: paid || refunded ? '' : 'stripe_export',
+      payment_failure_at: paid || refunded ? null : (record.failureAt || null),
+      payment_failure_source: paid || refunded ? '' : 'stripe-export'
+    };
+
+    if (existing) {
+      db.update('orders', existing.id, data);
+      updated += 1;
+    } else {
+      db.insert('orders', { id: record.localId, ...data });
+      inserted += 1;
+    }
+  }
+
+  const actualMaxId = db.raw.orders.reduce((max, order) => Math.max(max, Number(order.id) || 0), 0);
+  db.raw.counters.orders = Math.max(Number(db.raw.counters.orders) || 0, actualMaxId);
+  db.save();
+
+  return res.json({
+    success: true,
+    inserted,
+    updated,
+    total_orders: db.count('orders'),
+    imported_order_numbers: plan.map(record => record.orderNumber),
+    backup_created: true
+  });
+});
+
 router.get('/orders', requireAuth, (req, res) => {
   const page = parseInt(req.query.page) || 1;
   const perPage = 20;
@@ -376,7 +578,18 @@ router.post('/orders/:id/payment/sync', requireAuth, async (req, res) => {
   if (!account) return res.status(503).json({ success: false, error: 'Stripe account is unavailable.' });
 
   try {
-    const intent = await stripe(account.config_data.secret_key).paymentIntents.retrieve(order.transaction_id);
+    const stripeClient = stripe(account.config_data.secret_key);
+    let intent;
+    if (String(order.transaction_id).startsWith('ch_')) {
+      const charge = await stripeClient.charges.retrieve(order.transaction_id);
+      const intentId = typeof charge.payment_intent === 'string'
+        ? charge.payment_intent
+        : (charge.payment_intent && charge.payment_intent.id) || '';
+      if (!intentId) return res.status(409).json({ success: false, error: 'Stripe charge has no linked PaymentIntent.' });
+      intent = await stripeClient.paymentIntents.retrieve(intentId);
+    } else {
+      intent = await stripeClient.paymentIntents.retrieve(order.transaction_id);
+    }
     let result = 'unchanged';
 
     if (intent.status === 'succeeded') {

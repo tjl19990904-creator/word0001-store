@@ -62,6 +62,7 @@
             <div class="admin-card">
               <div class="admin-card-header"><h3>订单摘要</h3></div>
               <div id="order-summary"></div>
+              <div id="stripe-payment-records"></div>
             </div>
 
             <div class="admin-card" id="shipment-card"></div>
@@ -125,23 +126,64 @@
       ${order.notes ? `<div style="margin-top:12px;padding:8px;background:#fef3c7;border-radius:6px;"><strong>备注：</strong> ${order.notes}</div>` : ''}
     `;
 
+    // Show every Stripe charge attempt for orders restored from the payments export.
+    if (Number(order.stripe_imported) === 1) {
+      let stripeAttempts = [];
+      try { stripeAttempts = JSON.parse(order.stripe_payment_attempts || '[]'); } catch { stripeAttempts = []; }
+      const attemptLabels = {
+        paid: '已付款',
+        failed: '失败',
+        requires_action: '需要验证',
+        requires_payment_method: '需要新的付款方式',
+        pending: '处理中'
+      };
+      document.getElementById('stripe-payment-records').innerHTML = `
+        <div style="margin-top:14px;padding-top:14px;border-top:1px solid #e2e8f0;">
+          <strong>Stripe 付款记录（${stripeAttempts.length} 次尝试）</strong>
+          <div style="overflow-x:auto;margin-top:8px;">
+            <table class="admin-table">
+              <thead><tr><th>Stripe 交易</th><th>金额</th><th>结果</th><th>原因 / 信息</th></tr></thead>
+              <tbody>${stripeAttempts.map(attempt => {
+                const chargeId = String(attempt.charge_id || '');
+                const stripeLink = /^ch_[A-Za-z0-9]+$/.test(chargeId)
+                  ? `<a href="https://dashboard.stripe.com/payments/${encodeURIComponent(chargeId)}" target="_blank" rel="noopener">${esc(chargeId)}</a>`
+                  : '—';
+                const statusKey = String(attempt.status || '').toLowerCase();
+                const label = attempt.captured ? '已付款' : (attemptLabels[statusKey] || statusKey || '未完成');
+                return `<tr>
+                  <td>${stripeLink}</td>
+                  <td>${esc(String(attempt.currency || order.stripe_currency || 'usd').toUpperCase())} $${(Number(attempt.amount_cents) / 100).toFixed(2)}</td>
+                  <td>${esc(label)}</td>
+                  <td>${esc(attempt.decline_reason || attempt.seller_message || '—')}</td>
+                </tr>`;
+              }).join('')}</tbody>
+            </table>
+          </div>
+          <p style="font-size:12px;color:#64748b;margin-top:6px;">订单金额来自 Stripe 导出；导出未提供商品行项目，故此恢复记录不补造商品明细。</p>
+        </div>`;
+    }
+
     // Order items
-    document.getElementById('items-container').innerHTML = `
-      <table class="admin-table">
-        <thead><tr><th>图片</th><th>商品</th><th>单价</th><th>数量</th><th>小计</th></tr></thead>
-        <tbody>
-          ${orderItems.map(item => `
-            <tr>
-              <td>${item.product_image ? `<img src="${item.product_image}" class="product-thumb">` : '-'}</td>
-              <td>${item.product_name}</td>
-              <td>$${item.price.toFixed(2)}</td>
-              <td>${item.quantity}</td>
-              <td>$${item.total.toFixed(2)}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    `;
+    if (Number(order.stripe_imported) === 1 && orderItems.length === 0) {
+      document.getElementById('items-container').innerHTML = '<p style="padding:16px;color:#64748b;">Stripe 导出未包含商品行项目；请以订单摘要及上方 Stripe 交易金额为准。</p>';
+    } else {
+      document.getElementById('items-container').innerHTML = `
+        <table class="admin-table">
+          <thead><tr><th>图片</th><th>商品</th><th>单价</th><th>数量</th><th>小计</th></tr></thead>
+          <tbody>
+            ${orderItems.map(item => `
+              <tr>
+                <td>${item.product_image ? `<img src="${item.product_image}" class="product-thumb">` : '-'}</td>
+                <td>${item.product_name}</td>
+                <td>$${item.price.toFixed(2)}</td>
+                <td>${item.quantity}</td>
+                <td>$${item.total.toFixed(2)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
 
     // Shipping info
     document.getElementById('shipping-info').innerHTML = `
@@ -214,7 +256,7 @@
       if (order.payment_status === 'paid') { host.innerHTML = ''; return; }
 
       const failed = order.payment_status === 'failed';
-      const stripeUrl = order.transaction_id && String(order.transaction_id).startsWith('pi_')
+      const stripeUrl = order.transaction_id && /^(pi_|ch_)[A-Za-z0-9]+$/.test(String(order.transaction_id))
         ? 'https://dashboard.stripe.com/payments/' + encodeURIComponent(order.transaction_id)
         : '';
 
