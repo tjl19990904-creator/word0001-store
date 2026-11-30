@@ -559,54 +559,6 @@ body {
   min-width: 200px;
 }
 
-/* ===== Order payment-status summary ===== */
-.order-summary {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 20px;
-  padding-top: 20px;
-  border-top: 1px solid var(--admin-border);
-}
-.summary-card {
-  background: #fff;
-  border: 1px solid var(--admin-border);
-  border-left: 4px solid var(--admin-border);
-  border-radius: var(--admin-radius);
-  padding: 14px 16px;
-  box-shadow: var(--admin-shadow);
-}
-.summary-card.summary-total { border-left-color: var(--admin-primary); }
-.summary-card.summary-paid { border-left-color: var(--admin-success); }
-.summary-card.summary-unpaid { border-left-color: var(--admin-warning); }
-.summary-label {
-  font-size: 13px;
-  color: var(--admin-text-muted);
-  margin-bottom: 6px;
-}
-.summary-amount {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--admin-text);
-  line-height: 1.2;
-}
-.summary-paid .summary-amount { color: var(--admin-success); }
-.summary-unpaid .summary-amount { color: var(--admin-warning); }
-.summary-count {
-  font-size: 12px;
-  color: var(--admin-text-muted);
-  margin-top: 4px;
-}
-.summary-note {
-  font-size: 12px;
-  color: var(--admin-text-muted);
-  margin-top: 8px;
-  margin-bottom: 0;
-}
-@media (max-width: 720px) {
-  .order-summary { grid-template-columns: 1fr; }
-}
-
 /* ===== Order Detail ===== */
 .order-detail-grid {
   display: grid;

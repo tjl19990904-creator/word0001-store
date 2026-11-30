@@ -309,36 +309,14 @@ router.get('/orders', requireAuth, (req, res) => {
   }
 
   orders.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-
-  // Summarise the FULL filtered result set (before pagination) so the cards
-  // always describe the same orders the current search/status/payment filters
-  // produced. Paid is payment_status === 'paid'; every other status (unpaid,
-  // pending, failed, refunded, cancelled) is grouped as not paid. Amounts are
-  // accumulated in integer cents to avoid floating point drift.
-  const summary = {
-    total: { count: 0, amount: 0 },
-    paid: { count: 0, amount: 0 },
-    unpaid: { count: 0, amount: 0 }
-  };
-  orders.forEach(o => {
-    const cents = Math.round((Number(o.total) || 0) * 100);
-    const bucket = o.payment_status === 'paid' ? summary.paid : summary.unpaid;
-    bucket.count += 1;
-    bucket.amount += cents;
-    summary.total.count += 1;
-    summary.total.amount += cents;
-  });
-  summary.total.amount = summary.total.amount / 100;
-  summary.paid.amount = summary.paid.amount / 100;
-  summary.unpaid.amount = summary.unpaid.amount / 100;
-
+  
   const total = orders.length;
   const totalPages = Math.ceil(total / perPage);
   const offset = (page - 1) * perPage;
   orders = orders.slice(offset, offset + perPage);
 
   renderAdmin(res, 'orders.html', { 
-    orders, summary, currentPage: page, totalPages, status: status || 'all', search: search || '',
+    orders, currentPage: page, totalPages, status: status || 'all', search: search || '',
     paymentStatus: paymentStatus || 'all',
     pageTitle: 'Orders', sessionUserId: req.session.userId 
   });

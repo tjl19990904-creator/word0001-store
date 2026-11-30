@@ -57,25 +57,6 @@
             </table>
           </div>
           <div class="pagination" id="pagination"></div>
-
-          <div class="order-summary" id="order-summary">
-            <div class="summary-card summary-total">
-              <div class="summary-label">订单总计</div>
-              <div class="summary-amount" id="summary-total-amount">$0.00</div>
-              <div class="summary-count" id="summary-total-count">0 笔订单</div>
-            </div>
-            <div class="summary-card summary-paid">
-              <div class="summary-label">已付款</div>
-              <div class="summary-amount" id="summary-paid-amount">$0.00</div>
-              <div class="summary-count" id="summary-paid-count">0 笔订单</div>
-            </div>
-            <div class="summary-card summary-unpaid">
-              <div class="summary-label">未付款</div>
-              <div class="summary-amount" id="summary-unpaid-amount">$0.00</div>
-              <div class="summary-count" id="summary-unpaid-count">0 笔订单</div>
-            </div>
-          </div>
-          <p class="summary-note">统计范围：当前搜索、订单状态与付款状态筛选出的全部订单（含所有分页）。未付款包含未付款、待付款、付款失败、已退款及已取消。</p>
         </div>
       </div>
     </div>
@@ -84,7 +65,6 @@
   <script>
     renderSidebar('orders');
     const orders = {{data:json:orders}};
-    const paymentSummary = {{data:json:summary}};
     const currentPage = {{data.currentPage}};
     const totalPages = {{data.totalPages}};
     const search = "{{data.search}}";
@@ -115,24 +95,6 @@
       opt.selected = opt.value === paymentFilter;
     });
 
-    // Payment-status summary (computed server-side from the full filtered set).
-    const money = n => '$' + (Number(n) || 0).toFixed(2);
-    const countText = n => (Number(n) || 0) + ' 笔订单';
-    if (paymentSummary && paymentSummary.total && paymentSummary.paid && paymentSummary.unpaid) {
-      const summaryValues = {
-        total: { amount: paymentSummary.total.amount, count: paymentSummary.total.count },
-        paid: { amount: paymentSummary.paid.amount, count: paymentSummary.paid.count },
-        unpaid: { amount: paymentSummary.unpaid.amount, count: paymentSummary.unpaid.count }
-      };
-      Object.keys(summaryValues).forEach(key => {
-        const group = summaryValues[key];
-        const amountEl = document.getElementById('summary-' + key + '-amount');
-        const countEl = document.getElementById('summary-' + key + '-count');
-        if (amountEl) amountEl.textContent = money(group.amount);
-        if (countEl) countEl.textContent = countText(group.count);
-      });
-    }
-
     const tbody = document.getElementById('orders-table');
     if (orders.length === 0) {
       tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#999;padding:30px;">暂无订单。</td></tr>';
@@ -157,7 +119,6 @@
       for (let i = 1; i <= totalPages; i++) {
         const params = new URLSearchParams();
         if (statusFilter && statusFilter !== 'all') params.set('status', statusFilter);
-        if (paymentFilter && paymentFilter !== 'all') params.set('payment_status', paymentFilter);
         if (search) params.set('search', search);
         params.set('page', i);
         html += `<a href="/admin/orders?${params.toString()}" class="${i === currentPage ? 'active' : ''}">${i}</a>`;
