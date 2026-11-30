@@ -366,16 +366,10 @@ router.post('/orders/stripe-restore', requireAuth, (req, res) => {
     });
   }
 
+  records.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   const existingOrders = db.findAll('orders');
   const maxExistingId = existingOrders.reduce((max, order) => Math.max(max, Number(order.id) || 0), 0);
-  const maxIncomingId = records.reduce((max, record) => Math.max(max, record.originalId), 0);
-  let nextOverflowId = Math.max(maxExistingId, maxIncomingId) + 1;
-  const usedIds = new Set(existingOrders.map(order => Number(order.id)));
-  const originalIdCounts = records.reduce((map, record) => {
-    map.set(record.originalId, (map.get(record.originalId) || 0) + 1);
-    return map;
-  }, new Map());
-  const reservedOriginalIds = new Set(records.map(record => record.originalId));
+  let nextLocalId = maxExistingId + 1;
   const plan = [];
 
   for (const record of records) {
@@ -388,13 +382,9 @@ router.post('/orders/stripe-restore', requireAuth, (req, res) => {
       });
     }
 
-    let localId = existing ? Number(existing.id) : record.originalId;
-    const duplicateOriginalId = originalIdCounts.get(record.originalId) > 1;
-    if (!existing && (usedIds.has(localId) || duplicateOriginalId)) {
-      while (usedIds.has(nextOverflowId) || reservedOriginalIds.has(nextOverflowId)) nextOverflowId += 1;
-      localId = nextOverflowId++;
-    }
-    if (!existing) usedIds.add(localId);
+    // Stripe's metadata order_id can be reused after the store database resets.
+    // Use stable, unique local IDs and preserve the original value separately.
+    const localId = existing ? Number(existing.id) : nextLocalId++;
     plan.push({ ...record, existing, localId });
   }
 
