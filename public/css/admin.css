@@ -564,7 +564,9 @@ body {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 10px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--admin-border);
 }
 .summary-card {
   background: #fff;
@@ -598,7 +600,8 @@ body {
 .summary-note {
   font-size: 12px;
   color: var(--admin-text-muted);
-  margin-bottom: 18px;
+  margin-top: 8px;
+  margin-bottom: 0;
 }
 @media (max-width: 720px) {
   .order-summary { grid-template-columns: 1fr; }
