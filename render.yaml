@@ -2,7 +2,11 @@ services:
   - type: web
     name: word0001-store
     runtime: node
-    plan: free
+    plan: starter
+    disk:
+      name: word0001-store-data
+      mountPath: /opt/render/project/src/data
+      sizeGB: 1
     buildCommand: npm install
     startCommand: node server.js
     envVars:
@@ -12,5 +16,9 @@ services:
         generateValue: true
       - key: STRIPE_MODE
         value: live
+      - key: DATA_DIR
+        value: /opt/render/project/src/data
+      - key: ENABLE_STORE_RESTORE
+        value: "true"
     healthCheckPath: /
     autoDeploy: true

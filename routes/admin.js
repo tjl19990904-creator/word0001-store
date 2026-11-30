@@ -5,6 +5,7 @@ const db = require('../db/init');
 const { v4: uuidv4 } = require('uuid');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const stripe = require('stripe');
 const { getStripeAccount } = require('../lib/stripe-config');
 const ps = require('../lib/payment-status');
@@ -284,18 +285,116 @@ router.post('/categories/:id/delete', requireAuth, (req, res) => {
 });
 
 // ===== Orders Management =====
-// Temporary, admin-only Stripe recovery endpoints. The backup covers only the
-// order tables touched by the one-time import and is returned before any write.
+// Admin-only full-store snapshot helpers for moving the live JSON database to a
+// persistent Render disk. The export is private and must be saved securely.
+router.get('/system/store-backup', requireAuth, (req, res) => {
+  const snapshot = {
+    format: 'word0001-store-full-backup',
+    format_version: 1,
+    created_at: new Date().toISOString(),
+    database: JSON.parse(JSON.stringify(db.raw))
+  };
+  res.set('Cache-Control', 'no-store');
+  res.set('Content-Disposition', 'attachment; filename="word0001-store-backup.json"');
+  return res.json(snapshot);
+});
+
+router.post('/system/store-restore', requireAuth, (req, res) => {
+  if (!process.env.DATA_DIR || process.env.ENABLE_STORE_RESTORE !== 'true') {
+    return res.status(403).json({ success: false, error: 'Store restore is disabled until persistent storage is configured.' });
+  }
+  if (db.getSetting('store_restore_completed_at')) {
+    return res.status(409).json({ success: false, error: 'A store restore has already completed.' });
+  }
+  const { snapshot, confirmation } = req.body || {};
+  if (confirmation !== 'RESTORE_WORD0001_STORE_DATA' || !snapshot || typeof snapshot !== 'object') {
+    return res.status(400).json({ success: false, error: 'Backup validation failed; no data was changed.' });
+  }
+
+  const fullSnapshot = snapshot.format === 'word0001-store-full-backup' && snapshot.format_version === 1;
+  const legacyOrderSnapshot = Array.isArray(snapshot.orders) && Array.isArray(snapshot.order_items) && snapshot.counters;
+  if (!fullSnapshot && !legacyOrderSnapshot) {
+    return res.status(400).json({ success: false, error: 'Backup validation failed; no data was changed.' });
+  }
+
+  // Older backup exports contain only orders and line items. Restore those
+  // records over the seeded application data; full snapshots restore all tables.
+  const incomingDb = fullSnapshot
+    ? snapshot.database
+    : {
+        ...JSON.parse(JSON.stringify(db.raw)),
+        orders: snapshot.orders,
+        order_items: snapshot.order_items,
+        counters: {
+          ...db.raw.counters,
+          ...snapshot.counters,
+          orders: Math.max(Number(db.raw.counters.orders) || 0, Number(snapshot.counters.orders) || 0),
+          order_items: Math.max(Number(db.raw.counters.order_items) || 0, Number(snapshot.counters.order_items) || 0)
+        }
+      };
+  if (!incomingDb || !Array.isArray(incomingDb.orders) || !Array.isArray(incomingDb.order_items) ||
+      !incomingDb.counters || typeof incomingDb.settings !== 'object' || !incomingDb.settings) {
+    return res.status(400).json({ success: false, error: 'Backup database structure is invalid; no data was changed.' });
+  }
+
+  const allowedTables = [
+    'users', 'categories', 'products', 'customers', 'cart_items', 'orders', 'order_items',
+    'payment_accounts', 'payment_events', 'withdrawal_accounts', 'shipments', 'shipment_tracking'
+  ];
+  for (const table of allowedTables) {
+    if (!Array.isArray(incomingDb[table])) {
+      return res.status(400).json({ success: false, error: 'Backup is missing a required table; no data was changed.' });
+    }
+  }
+
+  const incomingOrderNumbers = new Set(incomingDb.orders.map(order => String(order.order_number || '')));
+  if (incomingOrderNumbers.size !== incomingDb.orders.length || incomingOrderNumbers.has('')) {
+    return res.status(400).json({ success: false, error: 'Backup order numbers are missing or duplicated.' });
+  }
+  const ordersNotInBackup = db.findAll('orders').filter(order => !incomingOrderNumbers.has(String(order.order_number || '')));
+  if (ordersNotInBackup.length > 0) {
+    return res.status(409).json({
+      success: false,
+      error: 'New orders exist after this backup. Export a fresh backup before migrating; no data was changed.',
+      newer_order_count: ordersNotInBackup.length
+    });
+  }
+
+  const backupPath = path.join(path.resolve(process.env.DATA_DIR), 'pre-restore-' + Date.now() + '.json');
+  fs.writeFileSync(backupPath, JSON.stringify({
+    format: 'word0001-store-full-backup',
+    format_version: 1,
+    created_at: new Date().toISOString(),
+    database: db.raw
+  }, null, 2), 'utf8');
+
+  try {
+    incomingDb.settings.store_restore_completed_at = new Date().toISOString();
+    db.replaceAll(incomingDb);
+  } catch (error) {
+    console.error('Store restore failed:', error.message);
+    return res.status(500).json({ success: false, error: 'Restore failed; use the pre-restore backup to recover.' });
+  }
+
+  return res.json({
+    success: true,
+    restored_orders: db.count('orders'),
+    restored_order_items: db.count('order_items'),
+    restored_products: db.count('products'),
+    safety_backup_created: true
+  });
+});
+
+// Backward-compatible full snapshot endpoint. Includes customer/order data and
+// payment-account configuration; access is limited to authenticated admins.
 router.get('/orders/stripe-restore-backup', requireAuth, (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json({
-    exported_at: new Date().toISOString(),
-    orders: db.findAll('orders'),
-    order_items: db.findAll('order_items'),
-    counters: {
-      orders: db.raw.counters.orders || 0,
-      order_items: db.raw.counters.order_items || 0
-    }
+  res.set('Content-Disposition', 'attachment; filename="word0001-store-backup.json"');
+  return res.json({
+    format: 'word0001-store-full-backup',
+    format_version: 1,
+    created_at: new Date().toISOString(),
+    database: JSON.parse(JSON.stringify(db.raw))
   });
 });
 
@@ -476,42 +575,63 @@ router.post('/orders/stripe-restore', requireAuth, (req, res) => {
   });
 });
 
-router.get('/orders', requireAuth, (req, res) => {
-  const page = parseInt(req.query.page) || 1;
-  const perPage = 20;
-  const status = req.query.status;
-  const paymentStatus = req.query.payment_status;
-  const search = req.query.search;
-
+function getFilteredAdminOrders({ status, paymentStatus, search }) {
   let orders = db.findAll('orders');
-  
-  if (status && status !== 'all') {
-    orders = orders.filter(o => o.status === status);
-  }
-  if (paymentStatus && paymentStatus !== 'all') {
-    orders = orders.filter(o => o.payment_status === paymentStatus);
-  }
+  if (status && status !== 'all') orders = orders.filter(o => o.status === status);
+  if (paymentStatus && paymentStatus !== 'all') orders = orders.filter(o => o.payment_status === paymentStatus);
   if (search) {
-    const s = search.toLowerCase();
-    orders = orders.filter(o => 
-      (o.order_number && o.order_number.toLowerCase().includes(s)) ||
-      (o.customer_email && o.customer_email.toLowerCase().includes(s)) ||
-      (o.customer_name && o.customer_name.toLowerCase().includes(s))
+    const term = String(search).toLowerCase();
+    orders = orders.filter(o =>
+      (o.order_number && String(o.order_number).toLowerCase().includes(term)) ||
+      (o.customer_email && String(o.customer_email).toLowerCase().includes(term)) ||
+      (o.customer_name && String(o.customer_name).toLowerCase().includes(term))
     );
   }
+  return orders.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+}
 
-  orders.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  
-  const total = orders.length;
+function getAdminOrdersRevision(orders) {
+  const snapshot = orders.map(order => [
+    order.id,
+    order.order_number,
+    order.total,
+    order.status,
+    order.payment_status,
+    order.updated_at || order.created_at
+  ]);
+  return crypto.createHash('sha256').update(JSON.stringify(snapshot)).digest('hex');
+}
+
+router.get('/orders', requireAuth, (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const perPage = 20;
+  const status = String(req.query.status || 'all');
+  const paymentStatus = String(req.query.payment_status || 'all');
+  const search = String(req.query.search || '').trim();
+  const allFilteredOrders = getFilteredAdminOrders({ status, paymentStatus, search });
+  const total = allFilteredOrders.length;
   const totalPages = Math.ceil(total / perPage);
+  const revision = getAdminOrdersRevision(allFilteredOrders);
   const offset = (page - 1) * perPage;
-  orders = orders.slice(offset, offset + perPage);
+  const orders = allFilteredOrders.slice(offset, offset + perPage);
 
-  renderAdmin(res, 'orders.html', { 
-    orders, currentPage: page, totalPages, status: status || 'all', search: search || '',
-    paymentStatus: paymentStatus || 'all',
-    pageTitle: 'Orders', sessionUserId: req.session.userId 
+  renderAdmin(res, 'orders.html', {
+    orders, revision, currentPage: page, totalPages, status, search,
+    paymentStatus,
+    pageTitle: 'Orders', sessionUserId: req.session.userId
   });
+});
+
+// The orders page polls this lightweight, authenticated revision endpoint. A
+// change to a matching order (new order or Stripe webhook state transition)
+// causes the page to reload and show the current filtered rows automatically.
+router.get('/orders/revision', requireAuth, (req, res) => {
+  const status = String(req.query.status || 'all');
+  const paymentStatus = String(req.query.payment_status || 'all');
+  const search = String(req.query.search || '').trim();
+  const orders = getFilteredAdminOrders({ status, paymentStatus, search });
+  res.set('Cache-Control', 'no-store');
+  return res.json({ revision: getAdminOrdersRevision(orders), count: orders.length });
 });
 
 // Order detail

@@ -3,7 +3,12 @@ const fs = require('fs');
 const path = require('path');
 const bcrypt = require('bcryptjs');
 
-const dataDir = path.join(__dirname, '..', 'data');
+// Render's filesystem is ephemeral unless a persistent disk is mounted. When
+// one is configured, point DATA_DIR at its mount path; local development keeps
+// using the repository's data directory by default.
+const dataDir = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.join(__dirname, '..', 'data');
 const dbFile = path.join(dataDir, 'store.json');
 
 // Ensure data directory exists
@@ -171,6 +176,35 @@ const dbWrapper = {
 
   // Save
   save,
+
+  // Replace the full database during a controlled migration/restore.
+  replaceAll(snapshot) {
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) {
+      throw new Error('Invalid database snapshot');
+    }
+    const arrayTables = Object.keys(defaultDb).filter(key => Array.isArray(defaultDb[key]));
+    if (arrayTables.some(key => !Array.isArray(snapshot[key])) ||
+        !snapshot.settings || typeof snapshot.settings !== 'object' || Array.isArray(snapshot.settings) ||
+        !snapshot.counters || typeof snapshot.counters !== 'object' || Array.isArray(snapshot.counters)) {
+      throw new Error('Invalid database snapshot structure');
+    }
+    const allowedKeys = new Set(Object.keys(defaultDb));
+    for (const key of Object.keys(db)) {
+      if (!allowedKeys.has(key)) delete db[key];
+    }
+    for (const [key, value] of Object.entries(snapshot)) {
+      if (allowedKeys.has(key)) db[key] = value;
+    }
+    for (const [key, value] of Object.entries(defaultDb)) {
+      if (db[key] === undefined) db[key] = JSON.parse(JSON.stringify(value));
+    }
+    const maxOrderId = (db.orders || []).reduce((max, row) => Math.max(max, Number(row.id) || 0), 0);
+    const maxItemId = (db.order_items || []).reduce((max, row) => Math.max(max, Number(row.id) || 0), 0);
+    db.counters.orders = Math.max(Number(db.counters.orders) || 0, maxOrderId);
+    db.counters.order_items = Math.max(Number(db.counters.order_items) || 0, maxItemId);
+    dbWrapper.raw = db;
+    save();
+  },
 
   // Get next ID
   nextId(table) {

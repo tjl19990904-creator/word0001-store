@@ -65,6 +65,7 @@
   <script>
     renderSidebar('orders');
     const orders = {{data:json:orders}};
+    const ordersRevision = "{{data.revision}}";
     const currentPage = {{data.currentPage}};
     const totalPages = {{data.totalPages}};
     const search = "{{data.search}}";
@@ -119,12 +120,32 @@
       for (let i = 1; i <= totalPages; i++) {
         const params = new URLSearchParams();
         if (statusFilter && statusFilter !== 'all') params.set('status', statusFilter);
+        if (paymentFilter && paymentFilter !== 'all') params.set('payment_status', paymentFilter);
         if (search) params.set('search', search);
         params.set('page', i);
         html += `<a href="/admin/orders?${params.toString()}" class="${i === currentPage ? 'active' : ''}">${i}</a>`;
       }
       pagEl.innerHTML = html;
     }
+
+    // Check every 15 seconds; refresh only when a filtered order or payment
+    // state changes. Stripe webhooks remain the source of payment-state updates.
+    const pollParams = new URLSearchParams();
+    if (statusFilter && statusFilter !== 'all') pollParams.set('status', statusFilter);
+    if (paymentFilter && paymentFilter !== 'all') pollParams.set('payment_status', paymentFilter);
+    if (search) pollParams.set('search', search);
+    const revisionUrl = '/admin/orders/revision' + (pollParams.toString() ? '?' + pollParams.toString() : '');
+    window.setInterval(async () => {
+      if (document.hidden) return;
+      try {
+        const response = await fetch(revisionUrl, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+        if (!response.ok) return;
+        const current = await response.json();
+        if (current.revision && current.revision !== ordersRevision) window.location.reload();
+      } catch (_) {
+        // Keep the current list visible if the temporary refresh check fails.
+      }
+    }, 15000);
   </script>
 </body>
 </html>
