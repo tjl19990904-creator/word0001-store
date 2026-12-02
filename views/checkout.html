@@ -37,7 +37,6 @@
           <div class="checkout-pay-intro">
             <p>{{t:checkout.simpleIntro}}</p>
             <div class="pay-method-badges" aria-hidden="true">
-              <span class="badge-apple"> Apple Pay</span>
               <span class="badge-card">{{t:checkout.badgeCard}}</span>
             </div>
             <p class="checkout-pay-note">{{t:checkout.simpleNote}}</p>
@@ -91,9 +90,8 @@
     const shipEl = document.getElementById('shipping-cost');
     if (shipEl) shipEl.textContent = shippingCost === 0 ? tr('checkout.free') : '$' + money(shippingCost);
 
-    // The merchant site collects no customer details. Create a Payment Link
-    // server-side and hand the buyer to Stripe's hosted page, where Apple Pay,
-    // card entry, name, email and address are all handled by Stripe.
+    // The merchant site collects no customer details. The server prices the cart
+    // and hands the buyer to the highest-priority configured gateway (GOESPAY).
     document.getElementById('checkout-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       const errorEl = document.getElementById('payment-error');
@@ -104,13 +102,10 @@
       btn.disabled = true;
       btn.textContent = tr('checkout.processing');
       try {
-        const response = await fetch('/payment/stripe/create-payment-link', {
+        const response = await fetch('/payment/checkout/start', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            paymentAccountId: {{data:json:defaultStripeAccountId}},
-            paymentMethod: 'stripe'
-          })
+          body: JSON.stringify({ paymentMethod: 'goespays' })
         });
         const result = await response.json();
         if (!response.ok || !result.success || !result.url) {

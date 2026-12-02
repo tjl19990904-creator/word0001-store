@@ -653,4 +653,11 @@ function safeParseArray(value) {
   }
 }
 
+// Shared with the GOESPAY adapter: order creation must stay identical across
+// providers so the cart is priced once, server-side, regardless of gateway.
 module.exports = router;
+module.exports.createOrder = createOrder;
+module.exports.getRequestCartPricing = getRequestCartPricing;
+module.exports.validateCheckoutDetails = validateCheckoutDetails;
+module.exports.normalizeWalletPreference = normalizeWalletPreference;
+module.exports.getSettings = getSettings;

@@ -217,7 +217,7 @@ function normalizePaymentAccountType(value) {
     .flatMap(item => String(item || '').split(','))
     .map(item => item.trim())
     .filter(Boolean);
-  const supported = ['paypal', 'stripe', 'airwallex', 'usdt', 'wise', 'payoneer', 'cashapp', 'alipay', 'wechat', 'bank', 'other'];
+  const supported = ['goespays', 'paypal', 'stripe', 'airwallex', 'usdt', 'wise', 'payoneer', 'cashapp', 'alipay', 'wechat', 'bank', 'other'];
   return supported.find(type => values.includes(type)) || values[0] || '';
 }
 
@@ -367,6 +367,53 @@ function seedData() {
     save();
   }
 
+  // GOESPAY is the primary collection channel. Create it once (idempotent by
+  // type) and make it the single default account; Stripe is kept only as a
+  // disabled backup so its configuration is not lost.
+  const gpPrimaryAccount = db.payment_accounts.find(account => account.type === 'goespays');
+  if (!gpPrimaryAccount) {
+    dbWrapper.insert('payment_accounts', {
+      name: 'GOESPAY',
+      type: 'goespays',
+      status: 'active',
+      config: JSON.stringify({
+        mode: 'link',
+        currency: 'USD',
+        base_url: '',
+        create_path: '/v1/payments',
+        api_key: '',
+        merchant_id: '',
+        webhook_secret: '',
+        signature_header: 'x-goespay-signature',
+        auth_header: 'Authorization',
+        auth_scheme: 'Bearer',
+        payment_link: '',
+        return_path: '/payment/goespays/return',
+        cancel_path: '/checkout'
+      }),
+      is_default: 1,
+      sort_order: 0
+    });
+  }
+
+  // Exactly one default: GOESPAY. Stripe stays configured but inactive.
+  const hasGoesPay = db.payment_accounts.some(account => account.type === 'goespays');
+  if (hasGoesPay) {
+    let changed = false;
+    for (const account of db.payment_accounts) {
+      const shouldBeDefault = account.type === 'goespays';
+      if (Number(account.is_default) !== (shouldBeDefault ? 1 : 0)) {
+        account.is_default = shouldBeDefault ? 1 : 0;
+        changed = true;
+      }
+      if (account.type === 'stripe' && account.status !== 'inactive') {
+        account.status = 'inactive';
+        changed = true;
+      }
+    }
+    if (changed) save();
+  }
+
   save();
 }
 
@@ -379,6 +426,12 @@ function ensureLiveStripeDefaultAccount() {
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || '';
   if (mode !== 'live' || !publishableKey.startsWith('pk_live_') ||
       !secretKey.startsWith('sk_live_') || !webhookSecret.startsWith('whsec_')) {
+    return false;
+  }
+
+  // GOESPAY replaced Stripe as the primary channel. Never let this self-heal
+  // routine take the default flag back or re-enable a retired Stripe account.
+  if (db.payment_accounts.some(account => account.type === 'goespays' && account.status === 'active')) {
     return false;
   }
 

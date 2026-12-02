@@ -5,3 +5,8 @@ npm-debug.log*
 .DS_Store
 *.log
 .stripe-recovery-*.json
+.gp-*.json
+.prod-*.html
+.gp-cookie
+.gp-guest
+.prod-cookie

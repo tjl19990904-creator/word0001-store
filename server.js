@@ -16,8 +16,9 @@ const PORT = process.env.PORT || 3000;
 const stripeRoutes = require('./routes/stripe');
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 app.use(express.json({ limit: '50mb', verify: (req, res, buf) => {
-  // Store raw body for Stripe webhook verification
-  if (req.originalUrl && req.originalUrl.includes('/payment/webhook')) {
+  // Store raw body for signed webhooks (Stripe and GOESPAY).
+  if (req.originalUrl && (req.originalUrl.includes('/payment/webhook') ||
+      req.originalUrl.includes('/payment/goespays/webhook'))) {
     req.rawBody = buf;
   }
 } }));
@@ -143,6 +144,7 @@ const airwallexRoutes = require('./routes/airwallex');
 const cashappRoutes = require('./routes/cashapp');
 const payRoutes = require('./routes/pay');
 
+app.use('/payment', require('./routes/goespays'));
 app.use('/payment', stripeRoutes);
 app.use('/payment', airwallexRoutes);
 app.use('/payment', cashappRoutes);

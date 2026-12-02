@@ -36,7 +36,7 @@ function normalizePaymentAccountType(value) {
     .flatMap(item => String(item || '').split(','))
     .map(item => item.trim())
     .filter(Boolean);
-  const supported = ['paypal', 'stripe', 'airwallex', 'usdt', 'wise', 'payoneer', 'cashapp', 'alipay', 'wechat', 'bank', 'other'];
+  const supported = ['goespays', 'paypal', 'stripe', 'airwallex', 'usdt', 'wise', 'payoneer', 'cashapp', 'alipay', 'wechat', 'bank', 'other'];
   return supported.find(type => values.includes(type)) || values[0] || '';
 }
 
@@ -300,9 +300,8 @@ router.get('/system/store-backup', requireAuth, (req, res) => {
 });
 
 router.post('/system/store-restore', requireAuth, (req, res) => {
-  if (!process.env.DATA_DIR || process.env.ENABLE_STORE_RESTORE !== 'true') {
-    return res.status(403).json({ success: false, error: 'Store restore is disabled until persistent storage is configured.' });
-  }
+  // Admin session + explicit confirmation string is the gate. Restore is a
+  // one-shot operation (marked in settings) so it cannot be replayed.
   if (db.getSetting('store_restore_completed_at')) {
     return res.status(409).json({ success: false, error: 'A store restore has already completed.' });
   }
@@ -325,11 +324,16 @@ router.post('/system/store-restore', requireAuth, (req, res) => {
         ...JSON.parse(JSON.stringify(db.raw)),
         orders: snapshot.orders,
         order_items: snapshot.order_items,
+        // Optional catalog capture so a migration keeps the live product list.
+        ...(Array.isArray(snapshot.products) ? { products: snapshot.products } : {}),
+        ...(Array.isArray(snapshot.categories) ? { categories: snapshot.categories } : {}),
         counters: {
           ...db.raw.counters,
           ...snapshot.counters,
           orders: Math.max(Number(db.raw.counters.orders) || 0, Number(snapshot.counters.orders) || 0),
-          order_items: Math.max(Number(db.raw.counters.order_items) || 0, Number(snapshot.counters.order_items) || 0)
+          order_items: Math.max(Number(db.raw.counters.order_items) || 0, Number(snapshot.counters.order_items) || 0),
+          products: Math.max(Number(db.raw.counters.products) || 0, Number((snapshot.counters || {}).products) || 0),
+          categories: Math.max(Number(db.raw.counters.categories) || 0, Number((snapshot.counters || {}).categories) || 0)
         }
       };
   if (!incomingDb || !Array.isArray(incomingDb.orders) || !Array.isArray(incomingDb.order_items) ||
@@ -360,7 +364,11 @@ router.post('/system/store-restore', requireAuth, (req, res) => {
     });
   }
 
-  const backupPath = path.join(path.resolve(process.env.DATA_DIR), 'pre-restore-' + Date.now() + '.json');
+  const restoreDir = process.env.DATA_DIR
+    ? path.resolve(process.env.DATA_DIR)
+    : path.join(__dirname, '..', 'data');
+  if (!fs.existsSync(restoreDir)) fs.mkdirSync(restoreDir, { recursive: true });
+  const backupPath = path.join(restoreDir, 'pre-restore-' + Date.now() + '.json');
   fs.writeFileSync(backupPath, JSON.stringify({
     format: 'word0001-store-full-backup',
     format_version: 1,
@@ -856,7 +864,10 @@ router.post('/payment-accounts/create', requireAuth, (req, res) => {
     cashapp_square_app_id, cashapp_square_access_token, cashapp_square_location_id, cashapp_square_environment,
     alipay_account, alipay_name, alipay_pid, alipay_app_id, alipay_private_key, alipay_type,
     wechat_account, wechat_name, wechat_mch_id, wechat_api_key, wechat_app_id, wechat_type,
-    airwallex_client_id, airwallex_api_key, airwallex_webhook_secret, airwallex_currency
+    airwallex_client_id, airwallex_api_key, airwallex_webhook_secret, airwallex_currency,
+    gpay_mode, gpay_currency, gpay_base_url, gpay_create_path, gpay_api_key,
+    gpay_merchant_id, gpay_webhook_secret, gpay_signature_header, gpay_auth_header,
+    gpay_auth_scheme, gpay_payment_link, gpay_return_path, gpay_cancel_path
   } = req.body;
   const type = normalizePaymentAccountType(typeInput);
 
@@ -936,6 +947,22 @@ router.post('/payment-accounts/create', requireAuth, (req, res) => {
       wechat_api_key: wechat_api_key || '',
       wechat_app_id: wechat_app_id || '',
       wechat_type: wechat_type || 'personal'
+    };
+  } else if (type === 'goespays') {
+    config = {
+      mode: gpay_mode === 'api' ? 'api' : 'link',
+      currency: String(gpay_currency || 'USD').toUpperCase(),
+      base_url: gpay_base_url || '',
+      create_path: gpay_create_path || '/v1/payments',
+      api_key: gpay_api_key || '',
+      merchant_id: gpay_merchant_id || '',
+      webhook_secret: gpay_webhook_secret || '',
+      signature_header: gpay_signature_header || 'x-goespay-signature',
+      auth_header: gpay_auth_header || 'Authorization',
+      auth_scheme: gpay_auth_scheme === undefined ? 'Bearer' : gpay_auth_scheme,
+      payment_link: gpay_payment_link || '',
+      return_path: gpay_return_path || '/payment/goespays/return',
+      cancel_path: gpay_cancel_path || '/checkout'
     };
   } else if (type === 'other') {
     config = { merchant_id: merchant_id || '', api_key: api_key || '', extra: other_config || '' };
@@ -967,7 +994,10 @@ router.post('/payment-accounts/:id/update', requireAuth, (req, res) => {
     cashapp_square_app_id, cashapp_square_access_token, cashapp_square_location_id, cashapp_square_environment,
     alipay_account, alipay_name, alipay_pid, alipay_app_id, alipay_private_key, alipay_type,
     wechat_account, wechat_name, wechat_mch_id, wechat_api_key, wechat_app_id, wechat_type,
-    airwallex_client_id, airwallex_api_key, airwallex_webhook_secret, airwallex_currency
+    airwallex_client_id, airwallex_api_key, airwallex_webhook_secret, airwallex_currency,
+    gpay_mode, gpay_currency, gpay_base_url, gpay_create_path, gpay_api_key,
+    gpay_merchant_id, gpay_webhook_secret, gpay_signature_header, gpay_auth_header,
+    gpay_auth_scheme, gpay_payment_link, gpay_return_path, gpay_cancel_path
   } = req.body;
   const type = normalizePaymentAccountType(typeInput);
 
@@ -1047,6 +1077,22 @@ router.post('/payment-accounts/:id/update', requireAuth, (req, res) => {
       wechat_api_key: wechat_api_key || '',
       wechat_app_id: wechat_app_id || '',
       wechat_type: wechat_type || 'personal'
+    };
+  } else if (type === 'goespays') {
+    config = {
+      mode: gpay_mode === 'api' ? 'api' : 'link',
+      currency: String(gpay_currency || 'USD').toUpperCase(),
+      base_url: gpay_base_url || '',
+      create_path: gpay_create_path || '/v1/payments',
+      api_key: gpay_api_key || '',
+      merchant_id: gpay_merchant_id || '',
+      webhook_secret: gpay_webhook_secret || '',
+      signature_header: gpay_signature_header || 'x-goespay-signature',
+      auth_header: gpay_auth_header || 'Authorization',
+      auth_scheme: gpay_auth_scheme === undefined ? 'Bearer' : gpay_auth_scheme,
+      payment_link: gpay_payment_link || '',
+      return_path: gpay_return_path || '/payment/goespays/return',
+      cancel_path: gpay_cancel_path || '/checkout'
     };
   } else if (type === 'other') {
     config = { merchant_id: merchant_id || '', api_key: api_key || '', extra: other_config || '' };

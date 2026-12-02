@@ -33,6 +33,7 @@
               <div class="form-group">
                 <label>类型 *</label>
                 <select name="type" id="add-type" onchange="toggleConfigFields('add')">
+                  <option value="goespays">GOESPAY（优先收款）</option>
                   <option value="paypal">PayPal</option>
                   <option value="stripe">Stripe</option>
                   <option value="airwallex">Airwallex（空中云汇）</option>
@@ -424,6 +425,89 @@
               </div>
             </div>
 
+            <!-- GOESPAY Config -->
+            <div id="add-goespays-config" class="config-section" style="display:none;">
+              <div style="background:#f0f7ff;border:1px solid #9dc4f0;border-radius:8px;padding:12px;margin-bottom:12px;color:#24405f;font-size:13px;line-height:1.7;">
+                <strong>GOESPAY 接入方式</strong><br>
+                ① <strong>支付链接模式</strong>：把 GOESPAY 后台生成的收款链接填入下方，客户点击后跳转到 GOESPAY 完成付款，订单保持“待付款”，回调或人工确认后转为已付款。<br>
+                ② <strong>API 模式</strong>：账户开通商户 API 后填写 API 地址、密钥与商户号，系统会按订单金额自动创建收款。<br>
+                回调地址：<code id="gp-callback-hint">https://word0001.com/payment/goespays/webhook</code>；验签方式：HMAC-SHA256（原始请求体 + 共享密钥）。
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>接入模式</label>
+                  <select name="gpay_mode">
+                    <option value="link">支付链接模式（无需 API）</option>
+                    <option value="api">API 模式（商户接口）</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>结算货币</label>
+                  <select name="gpay_currency">
+                    <option value="USD">USD - 美元</option>
+                    <option value="EUR">EUR - 欧元</option>
+                    <option value="XOF">XOF - 西非法郎</option>
+                    <option value="XAF">XAF - 中非法郎</option>
+                    <option value="NGN">NGN - 奈拉</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>GOESPAY 收款链接（支付链接模式必填）</label>
+                <input type="text" name="gpay_payment_link" placeholder="https://goespay.io/pay/xxxx">
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>API 地址（API 模式必填）</label>
+                  <input type="text" name="gpay_base_url" placeholder="https://api.goespay.io">
+                </div>
+                <div class="form-group">
+                  <label>创建收款路径</label>
+                  <input type="text" name="gpay_create_path" placeholder="/v1/payments">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>API Key（API 模式必填）</label>
+                  <input type="text" name="gpay_api_key" placeholder="GOESPAY API Key">
+                </div>
+                <div class="form-group">
+                  <label>商户号 Merchant ID</label>
+                  <input type="text" name="gpay_merchant_id" placeholder="GOESPAY 商户号">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>回调签名密钥</label>
+                  <input type="text" name="gpay_webhook_secret" placeholder="用于 HMAC-SHA256 验签的共享密钥">
+                </div>
+                <div class="form-group">
+                  <label>签名请求头</label>
+                  <input type="text" name="gpay_signature_header" placeholder="x-goespay-signature">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>鉴权请求头</label>
+                  <input type="text" name="gpay_auth_header" placeholder="Authorization">
+                </div>
+                <div class="form-group">
+                  <label>鉴权前缀</label>
+                  <input type="text" name="gpay_auth_scheme" placeholder="Bearer">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>支付成功返回路径</label>
+                  <input type="text" name="gpay_return_path" placeholder="/payment/goespays/return">
+                </div>
+                <div class="form-group">
+                  <label>取消返回路径</label>
+                  <input type="text" name="gpay_cancel_path" placeholder="/checkout">
+                </div>
+              </div>
+            </div>
+
             <!-- Other Config -->
             <div id="add-other-config" class="config-section" style="display:none;">
               <div class="form-row">
@@ -519,6 +603,7 @@
       'inactive': '停用'
     };
     const typeMap = {
+      'goespays': 'GOESPAY（优先收款）',
       'paypal': 'PayPal',
       'stripe': 'Stripe',
       'airwallex': 'Airwallex（空中云汇）',
@@ -599,6 +684,7 @@
               <div class="form-group">
                 <label>类型 *</label>
                 <select name="type" id="edit-type" onchange="toggleEditConfig(this.value)">
+                  <option value="goespays" ${acc.type === 'goespays' ? 'selected' : ''}>GOESPAY（优先收款）</option>
                   <option value="paypal" ${acc.type === 'paypal' ? 'selected' : ''}>PayPal</option>
                   <option value="stripe" ${acc.type === 'stripe' ? 'selected' : ''}>Stripe</option>
                   <option value="airwallex" ${acc.type === 'airwallex' ? 'selected' : ''}>Airwallex（空中云汇）</option>
@@ -947,6 +1033,85 @@
                   <option value="JPY" ${config.bank_currency === 'JPY' ? 'selected' : ''}>JPY - 日元</option>
                   <option value="HKD" ${config.bank_currency === 'HKD' ? 'selected' : ''}>HKD - 港币</option>
                 </select>
+              </div>
+            </div>
+
+            <div id="edit-goespays" class="edit-config" style="${acc.type === 'goespays' ? '' : 'display:none;'}">
+              <div style="background:#f0f7ff;border:1px solid #9dc4f0;border-radius:8px;padding:12px;margin-bottom:12px;color:#24405f;font-size:13px;line-height:1.7;">
+                GOESPAY 为当前优先收款通道。回调地址 <code>https://word0001.com/payment/goespays/webhook</code>，HMAC-SHA256 验签。
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>接入模式</label>
+                  <select name="gpay_mode">
+                    <option value="link" ${config.mode === 'link' ? 'selected' : ''}>支付链接模式（无需 API）</option>
+                    <option value="api" ${config.mode === 'api' ? 'selected' : ''}>API 模式（商户接口）</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>结算货币</label>
+                  <select name="gpay_currency">
+                    <option value="USD" ${config.currency === 'USD' ? 'selected' : ''}>USD - 美元</option>
+                    <option value="EUR" ${config.currency === 'EUR' ? 'selected' : ''}>EUR - 欧元</option>
+                    <option value="XOF" ${config.currency === 'XOF' ? 'selected' : ''}>XOF - 西非法郎</option>
+                    <option value="XAF" ${config.currency === 'XAF' ? 'selected' : ''}>XAF - 中非法郎</option>
+                    <option value="NGN" ${config.currency === 'NGN' ? 'selected' : ''}>NGN - 奈拉</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>GOESPAY 收款链接（支付链接模式必填）</label>
+                <input type="text" name="gpay_payment_link" value="${config.payment_link || ''}" placeholder="https://goespay.io/pay/xxxx">
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>API 地址（API 模式必填）</label>
+                  <input type="text" name="gpay_base_url" value="${config.base_url || ''}" placeholder="https://api.goespay.io">
+                </div>
+                <div class="form-group">
+                  <label>创建收款路径</label>
+                  <input type="text" name="gpay_create_path" value="${config.create_path || '/v1/payments'}">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>API Key（API 模式必填）</label>
+                  <input type="text" name="gpay_api_key" value="${config.api_key || ''}" placeholder="GOESPAY API Key">
+                </div>
+                <div class="form-group">
+                  <label>商户号 Merchant ID</label>
+                  <input type="text" name="gpay_merchant_id" value="${config.merchant_id || ''}">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>回调签名密钥</label>
+                  <input type="text" name="gpay_webhook_secret" value="${config.webhook_secret || ''}">
+                </div>
+                <div class="form-group">
+                  <label>签名请求头</label>
+                  <input type="text" name="gpay_signature_header" value="${config.signature_header || 'x-goespay-signature'}">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>鉴权请求头</label>
+                  <input type="text" name="gpay_auth_header" value="${config.auth_header || 'Authorization'}">
+                </div>
+                <div class="form-group">
+                  <label>鉴权前缀</label>
+                  <input type="text" name="gpay_auth_scheme" value="${config.auth_scheme === undefined ? 'Bearer' : config.auth_scheme}">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>支付成功返回路径</label>
+                  <input type="text" name="gpay_return_path" value="${config.return_path || '/payment/goespays/return'}">
+                </div>
+                <div class="form-group">
+                  <label>取消返回路径</label>
+                  <input type="text" name="gpay_cancel_path" value="${config.cancel_path || '/checkout'}">
+                </div>
               </div>
             </div>
 
