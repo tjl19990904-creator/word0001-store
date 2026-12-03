@@ -113,35 +113,42 @@ router.get('/logout', (req, res) => {
 
 // ===== Dashboard =====
 router.get('/dashboard', requireAuth, (req, res) => {
+  const allOrders = db.findAll('orders');
+  const today = new Date().toISOString().slice(0, 10);
+  const isToday = order => String(order.created_at || '').slice(0, 10) === today;
+  const paidOrders = allOrders.filter(order => order.payment_status === 'paid');
+  const rechargeOrders = allOrders.filter(order => order.order_type === 'recharge');
+
+  // 游戏后台只关心充值订单与订单总额；历史订单同样计入总额。
   const stats = {
-    totalOrders: db.count('orders'),
-    pendingOrders: db.count('orders', { status: 'pending' }),
-    totalProducts: db.count('products'),
-    totalRevenue: db.sum('orders', 'total', { payment_status: 'paid' }),
-    totalCustomers: new Set(db.findAll('orders').map(o => o.customer_email)).size,
-    shippedOrders: db.count('orders', { status: 'shipped' }),
-    lowStock: db.findAll('products').filter(p => p.stock < 10 && p.status === 'active').length,
-    activePaymentAccounts: db.count('payment_accounts', { status: 'active' }),
+    totalOrders: allOrders.length,
+    rechargeOrders: rechargeOrders.length,
+    totalRevenue: allOrders.reduce((sum, order) => sum + (Number(order.total) || 0), 0),
+    paidRevenue: paidOrders.reduce((sum, order) => sum + (Number(order.total) || 0), 0),
+    todayRevenue: allOrders.filter(isToday).reduce((sum, order) => sum + (Number(order.total) || 0), 0),
+    todayOrders: allOrders.filter(isToday).length,
+    totalPlayers: new Set(allOrders.map(order =>
+      String(order.recharge_player_name || order.customer_name || order.customer_email || '').trim()
+    ).filter(Boolean)).size,
+    totalCoins: rechargeOrders.reduce((sum, order) => sum + (Number(order.recharge_coins) || 0), 0)
   };
 
-  const allOrders = db.findAll('orders');
   allOrders.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   const recentOrders = allOrders.slice(0, 10);
 
-  // Top products
-  const allItems = db.findAll('order_items');
-  const productMap = {};
-  allItems.forEach(item => {
-    if (!productMap[item.product_name]) {
-      productMap[item.product_name] = { product_name: item.product_name, total_sold: 0, revenue: 0 };
-    }
-    productMap[item.product_name].total_sold += item.quantity;
-    productMap[item.product_name].revenue += item.total;
+  // 套餐销售分布（按订单上的充值套餐名统计）
+  const packageMap = {};
+  rechargeOrders.forEach(order => {
+    const name = order.recharge_package_name || '充值套餐';
+    if (!packageMap[name]) packageMap[name] = { name, count: 0, revenue: 0, coins: 0 };
+    packageMap[name].count += 1;
+    packageMap[name].revenue += Number(order.total) || 0;
+    packageMap[name].coins += Number(order.recharge_coins) || 0;
   });
-  const topProducts = Object.values(productMap).sort((a, b) => b.total_sold - a.total_sold).slice(0, 5);
+  const topPackages = Object.values(packageMap).sort((a, b) => b.revenue - a.revenue).slice(0, 5);
 
-  renderAdmin(res, 'dashboard.html', { 
-    stats, recentOrders, topProducts, pageTitle: 'Dashboard', sessionUserId: req.session.userId 
+  renderAdmin(res, 'dashboard.html', {
+    stats, recentOrders, topPackages, pageTitle: '游戏仪表盘', sessionUserId: req.session.userId
   });
 });
 
@@ -623,10 +630,23 @@ router.get('/orders', requireAuth, (req, res) => {
   const offset = (page - 1) * perPage;
   const orders = allFilteredOrders.slice(offset, offset + perPage);
 
+  // 汇总单独计算，不影响订单表格的逐笔详情。
+  const allOrders = db.findAll('orders');
+  const today = new Date().toISOString().slice(0, 10);
+  const summary = {
+    orderCount: allOrders.length,
+    rechargeCount: allOrders.filter(order => order.order_type === 'recharge').length,
+    totalAmount: allOrders.reduce((sum, order) => sum + (Number(order.total) || 0), 0),
+    paidAmount: allOrders.filter(order => order.payment_status === 'paid')
+      .reduce((sum, order) => sum + (Number(order.total) || 0), 0),
+    todayAmount: allOrders.filter(order => String(order.created_at || '').slice(0, 10) === today)
+      .reduce((sum, order) => sum + (Number(order.total) || 0), 0)
+  };
+
   renderAdmin(res, 'orders.html', {
     orders, revision, currentPage: page, totalPages, status, search,
-    paymentStatus,
-    pageTitle: 'Orders', sessionUserId: req.session.userId
+    paymentStatus, summary,
+    pageTitle: '充值订单', sessionUserId: req.session.userId
   });
 });
 
@@ -649,12 +669,6 @@ router.get('/orders/:id', requireAuth, (req, res) => {
     return res.redirect('/admin/orders');
   }
   const orderItems = db.findAll('order_items', { where: { order_id: order.id } });
-  const shipment = db.findOne('shipments', { order_id: order.id });
-  let trackingHistory = [];
-  if (shipment) {
-    trackingHistory = db.findAll('shipment_tracking', { where: { shipment_id: shipment.id } });
-    trackingHistory.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-  }
   const paymentAccount = order.payment_account_id ? db.findOne('payment_accounts', { id: order.payment_account_id }) : null;
 
   // Existing retry link, if one was already generated and is still valid.
@@ -663,9 +677,9 @@ router.get('/orders/:id', requireAuth, (req, res) => {
     paymentLink = ps.getBaseUrl(req) + '/pay/' + order.payment_token;
   }
 
-  renderAdmin(res, 'order-detail.html', { 
-    order, orderItems, shipment, trackingHistory, paymentAccount, paymentLink,
-    pageTitle: 'Order #' + order.order_number, sessionUserId: req.session.userId 
+  renderAdmin(res, 'order-detail.html', {
+    order, orderItems, paymentAccount, paymentLink,
+    pageTitle: '订单 #' + order.order_number, sessionUserId: req.session.userId
   });
 });
 

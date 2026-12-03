@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>传奇单机版 · 网页游戏</title>
+  <link rel="stylesheet" href="/css/game.css">
+</head>
+<body>
+  <!-- 顶部栏 -->
+  <header class="game-topbar">
+    <div class="game-brand">⚔ 传奇单机版 <small>Mir Web · 单机闯关</small></div>
+    <div class="topbar-stats">
+      <span>角色 <b id="top-name">—</b></span>
+      <span>等级 <b id="top-level">1</b></span>
+      <span>金币 <b id="top-gold">0</b></span>
+      <span>元宝 <b id="top-coins">0</b></span>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-sm" id="btn-reset" title="清空本机游戏进度">重置存档</button>
+      <button class="btn btn-recharge" id="btn-open-recharge">💎 充值</button>
+    </div>
+  </header>
+
+  <div class="game-layout">
+    <!-- 左：角色 -->
+    <section class="panel">
+      <h3>角色信息</h3>
+      <div class="avatar">🧙</div>
+      <div class="char-name" id="char-name">无名战士</div>
+      <div class="char-class">职业：战士 · 比奇城</div>
+      <div class="stat-row"><span>生命</span><span id="stat-hp-text">100 / 100</span></div>
+      <div class="bar hp"><i id="bar-hp" style="width:100%"></i></div>
+      <div class="stat-row"><span>魔法</span><span id="stat-mp-text">30 / 30</span></div>
+      <div class="bar mp"><i id="bar-mp" style="width:100%"></i></div>
+      <div class="stat-row"><span>经验</span><span id="stat-exp-text">0 / 100</span></div>
+      <div class="bar exp"><i id="bar-exp" style="width:0%"></i></div>
+      <div class="stat-row"><span>攻击</span><span id="stat-atk">12</span></div>
+      <div class="stat-row"><span>防御</span><span id="stat-def">6</span></div>
+      <div class="stat-row"><span>金币</span><span id="stat-gold">0</span></div>
+      <div class="stat-row"><span>元宝</span><span id="stat-coins">0</span></div>
+      <h3 style="margin-top:18px;">装备强化</h3>
+      <div class="equip-list" id="equip-list"></div>
+    </section>
+
+    <!-- 中：战斗 -->
+    <div class="center-col">
+      <section class="panel">
+        <h3>战斗场景 · <span id="scene-name">沃玛森林</span></h3>
+        <div class="battle-hero" id="battle-hero">
+          <div class="monster-emoji" id="monster-emoji">💀</div>
+          <div class="monster-name" id="monster-name">骷髅战士</div>
+          <div class="monster-lv" id="monster-lv">Lv.1 · 攻击 8 · 防御 2</div>
+          <div class="monster-hp"><div class="bar hp"><i id="bar-monster-hp" style="width:100%"></i></div></div>
+          <div class="monster-hp-text" id="monster-hp-text">60 / 60</div>
+        </div>
+        <div class="battle-controls">
+          <button class="btn btn-primary" id="btn-attack">⚔ 攻击</button>
+          <button class="btn" id="btn-skill">✨ 烈火剑法（耗 10 魔法）</button>
+          <button class="btn" id="btn-heal">❤ 金创药（20 金币）</button>
+          <button class="btn" id="btn-auto">▶ 自动战斗</button>
+        </div>
+      </section>
+      <section class="panel">
+        <h3>战斗日志</h3>
+        <div class="log-box" id="log-box"></div>
+      </section>
+    </div>
+
+    <!-- 右：怪物 / 记录 -->
+    <div class="side-col">
+      <section class="panel">
+        <h3>选择怪物</h3>
+        <div class="monster-grid" id="monster-grid"></div>
+      </section>
+      <section class="panel">
+        <h3>我的充值记录</h3>
+        <div class="order-list" id="order-list"><div style="font-size:12px;color:var(--muted);">暂无充值订单</div></div>
+      </section>
+      <section class="panel">
+        <h3>玩法说明</h3>
+        <div style="font-size:12px;line-height:1.9;color:var(--muted);">
+          点击怪物切换目标，使用技能与药品战斗。击败怪物获得经验与金币，升级提升属性。
+          金币可强化装备，元宝通过下方「充值」获取（本版为模拟支付，订单会同步到游戏后台）。
+          进度保存在本机浏览器，换设备不会同步。
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 充值弹窗 -->
+  <div class="modal-mask" id="recharge-mask">
+    <div class="modal" role="dialog" aria-modal="true" aria-label="游戏充值">
+      <div class="modal-head">
+        <h2 id="modal-title">💎 元宝充值</h2>
+        <button class="modal-close" id="btn-close-recharge" aria-label="关闭">&times;</button>
+      </div>
+      <div id="recharge-step-1">
+        <div style="font-size:13px;color:var(--muted);margin-bottom:12px;">选择充值套餐（金额由服务端校验）</div>
+        <div class="pkg-grid" id="pkg-grid"></div>
+        <div class="pay-methods" id="pay-methods">
+          <button class="pay-method active" data-method="wechat">微信支付</button>
+          <button class="pay-method" data-method="alipay">支付宝</button>
+          <button class="pay-method" data-method="card">银行卡</button>
+        </div>
+        <div class="pay-note">演示模式：本页为支付流程模拟，不会调用真实收款通道，也不会产生真实扣款。确认后系统生成一张已到账的充值订单，可在游戏后台查看订单与订单总额。</div>
+        <div class="modal-actions">
+          <button class="btn" id="btn-cancel-recharge">取消</button>
+          <button class="btn btn-recharge" id="btn-pay">确认支付</button>
+        </div>
+      </div>
+      <div id="recharge-step-2" style="display:none;">
+        <div class="pay-status">
+          <div class="spinner"></div>
+          <div>正在处理支付，请稍候…</div>
+        </div>
+      </div>
+      <div id="recharge-step-3" style="display:none;">
+        <div class="pay-status">
+          <div class="success-icon">✅</div>
+          <h2 style="margin:0 0 8px;color:var(--green);">充值成功，元宝已到账</h2>
+          <div id="recharge-result" style="font-size:14px;line-height:1.9;"></div>
+          <div class="modal-actions" style="justify-content:center;">
+            <button class="btn btn-primary" id="btn-done-recharge">进入游戏</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toast-wrap"></div>
+
+  <script>window.GAME_PACKAGES = {{data:json:packages}};</script>
+  <script src="/js/game.js"></script>
+</body>
+</html>

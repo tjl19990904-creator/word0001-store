@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>订单管理 - {{settings.store_name}} 管理后台</title>
+  <title>充值订单 - 传奇单机版管理后台</title>
   <link rel="stylesheet" href="/css/admin.css">
 </head>
 <body>
@@ -11,15 +11,18 @@
     <aside class="admin-sidebar" id="sidebar"></aside>
     <div class="admin-main">
       <div class="admin-topbar">
-        <div class="page-title">订单管理</div>
+        <div class="page-title">充值订单</div>
         <div class="topbar-actions">
           <div class="admin-user"><div class="admin-avatar">A</div><span>admin</span></div>
           <a href="/admin/logout" class="btn-admin btn-admin-secondary btn-admin-sm">退出登录</a>
         </div>
       </div>
       <div class="admin-content">
+        <!-- 订单总额汇总（独立于订单表格，逐笔订单详情保持不变） -->
+        <div class="stats-grid" id="order-summary" style="margin-bottom:16px;"></div>
+
         <div class="admin-card">
-          <div class="admin-card-header"><h3>订单列表</h3></div>
+          <div class="admin-card-header"><h3>充值订单列表</h3></div>
 
           <div class="filters-bar">
             <form method="GET" action="/admin/orders" style="display:flex; gap:8px; flex:1;">
@@ -49,7 +52,7 @@
             <table class="admin-table">
               <thead>
                 <tr>
-                  <th>订单号</th><th>客户</th><th>日期</th>
+                  <th>订单号</th><th>玩家 / 客户</th><th>日期</th>
                   <th>金额</th><th>状态</th><th>付款状态</th><th>操作</th>
                 </tr>
               </thead>
@@ -65,6 +68,7 @@
   <script>
     renderSidebar('orders');
     const orders = {{data:json:orders}};
+    const summary = {{data:json:summary}};
     const ordersRevision = "{{data.revision}}";
     const currentPage = {{data.currentPage}};
     const totalPages = {{data.totalPages}};
@@ -96,16 +100,45 @@
       opt.selected = opt.value === paymentFilter;
     });
 
+    // 汇总卡片：放在订单表格上方，不改动订单行与详情入口。
+    document.getElementById('order-summary').innerHTML = `
+      <div class="stat-card">
+        <div class="stat-icon primary">&#128176;</div>
+        <div class="stat-label">订单总额</div>
+        <div class="stat-value">$${Number(summary.totalAmount || 0).toFixed(2)}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon success">&#9989;</div>
+        <div class="stat-label">已到账金额</div>
+        <div class="stat-value">$${Number(summary.paidAmount || 0).toFixed(2)}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon warning">&#128722;</div>
+        <div class="stat-label">订单总数</div>
+        <div class="stat-value">${summary.orderCount || 0}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon info">&#128640;</div>
+        <div class="stat-label">游戏充值订单</div>
+        <div class="stat-value">${summary.rechargeCount || 0}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon info">&#128197;</div>
+        <div class="stat-label">今日充值</div>
+        <div class="stat-value">$${Number(summary.todayAmount || 0).toFixed(2)}</div>
+      </div>
+    `;
+
     const tbody = document.getElementById('orders-table');
     if (orders.length === 0) {
       tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#999;padding:30px;">暂无订单。</td></tr>';
     } else {
       tbody.innerHTML = orders.map(o => `
         <tr>
-          <td><strong>${o.order_number}</strong></td>
-          <td>${o.customer_name}<br><span style="font-size:12px;color:#64748b;">${o.customer_email}</span></td>
+          <td><strong>${o.order_number}</strong>${o.order_type === 'recharge' ? '<br><span style="font-size:11px;color:#8b6b1f;">游戏充值</span>' : ''}</td>
+          <td>${o.recharge_player_name || o.customer_name || '—'}<br><span style="font-size:12px;color:#64748b;">${o.recharge_package_name || o.customer_email || ''}</span></td>
           <td>${new Date(o.created_at).toLocaleDateString()}</td>
-          <td>$${o.total.toFixed(2)}</td>
+          <td><strong>$${o.total.toFixed(2)}</strong>${o.recharge_coins ? `<br><span style="font-size:11px;color:#8b6b1f;">+${o.recharge_coins} 元宝</span>` : ''}</td>
           <td><span class="badge ${o.status === 'delivered' ? 'badge-success' : o.status === 'shipped' ? 'badge-info' : o.status === 'cancelled' ? 'badge-danger' : 'badge-warning'}">${statusMap[o.status] || o.status}</span></td>
           <td><span class="badge ${o.payment_status === 'paid' ? 'badge-success' : o.payment_status === 'failed' ? 'badge-danger' : o.payment_status === 'refunded' ? 'badge-danger' : 'badge-secondary'}">${payStatusMap[o.payment_status] || o.payment_status}</span></td>
           <td><a href="/admin/orders/${o.id}" class="action-btn">查看</a></td>

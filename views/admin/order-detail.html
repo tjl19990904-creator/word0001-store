@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>订单详情 - {{settings.store_name}} 管理后台</title>
+  <title>充值订单详情 - 传奇单机版管理后台</title>
   <link rel="stylesheet" href="/css/admin.css">
 </head>
 <body>
@@ -11,7 +11,7 @@
     <aside class="admin-sidebar" id="sidebar"></aside>
     <div class="admin-main">
       <div class="admin-topbar">
-        <div class="page-title">订单详情</div>
+        <div class="page-title">充值订单详情</div>
         <div class="topbar-actions">
           <div class="admin-user"><div class="admin-avatar">A</div><span>admin</span></div>
           <a href="/admin/logout" class="btn-admin btn-admin-secondary btn-admin-sm">退出登录</a>
@@ -50,11 +50,8 @@
               <div id="items-container"></div>
             </div>
 
-            <!-- Shipping Info -->
-            <div class="admin-card">
-              <div class="admin-card-header"><h3>收货信息</h3></div>
-              <div id="shipping-info"></div>
-            </div>
+            <!-- Recharge Info (game orders) -->
+            <div class="admin-card" id="recharge-card"></div>
           </div>
 
           <!-- Right: Summary -->
@@ -64,10 +61,6 @@
               <div id="order-summary"></div>
               <div id="stripe-payment-records"></div>
             </div>
-
-            <div class="admin-card" id="shipment-card"></div>
-
-            <div class="admin-card" id="tracking-card"></div>
           </div>
         </div>
       </div>
@@ -78,8 +71,6 @@
     renderSidebar('orders');
     const order = {{data:json:order}};
     const orderItems = {{data:json:orderItems}};
-    const shipment = {{data:json:shipment}};
-    const trackingHistory = {{data:json:trackingHistory}};
     const paymentAccount = {{data:json:paymentAccount}};
     const paymentLink = {{data:json:paymentLink}};
 
@@ -116,7 +107,7 @@
     document.getElementById('order-summary').innerHTML = `
       <div style="margin-bottom:12px;"><strong>订单编号：</strong><br>${order.order_number}</div>
       <div style="margin-bottom:12px;"><strong>下单时间：</strong><br>${new Date(order.created_at).toLocaleString()}</div>
-      <div style="margin-bottom:12px;"><strong>客户信息：</strong><br>${esc(order.customer_name || '—')}<br>${esc(order.customer_email || '—')}<br>收货地址：${esc(order.shipping_address || '—')}</div>
+      <div style="margin-bottom:12px;"><strong>${order.order_type === 'recharge' ? '玩家' : '客户信息'}：</strong><br>${esc(order.recharge_player_name || order.customer_name || '—')}<br>${esc(order.customer_email || '—')}</div>
       <hr style="border:none;border-top:1px solid #e2e8f0;margin:12px 0;">
       <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>商品小计：</span><span>$${order.subtotal.toFixed(2)}</span></div>
       <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>运费：</span><span>$${order.shipping_cost.toFixed(2)}</span></div>
@@ -185,53 +176,26 @@
       `;
     }
 
-    // Shipping info
-    document.getElementById('shipping-info').innerHTML = `
-      <div style="margin-bottom:8px;"><strong>收件人：</strong><br>${order.shipping_address || '—'}</div>
-      <div style="margin-bottom:8px;"><strong>城市：</strong> ${order.shipping_city}</div>
-      <div style="margin-bottom:8px;"><strong>省份/州：</strong> ${order.shipping_state}</div>
-      <div style="margin-bottom:8px;"><strong>邮编：</strong> ${order.shipping_zip}</div>
-      <div><strong>国家：</strong> ${order.shipping_country}</div>
-    `;
-
-    // Shipment card
-    const shipCard = document.getElementById('shipment-card');
-    if (shipment) {
-      shipCard.innerHTML = `
-        <div class="admin-card-header"><h3>物流信息</h3>
-          <a href="/admin/shipments/${shipment.id}" class="btn-admin btn-admin-secondary btn-admin-sm">管理物流</a>
-        </div>
-        <div style="margin-bottom:8px;"><strong>物流单号：</strong> ${shipment.tracking_number || '未设置'}</div>
-        <div style="margin-bottom:8px;"><strong>承运商：</strong> ${shipment.carrier || '未设置'}</div>
-        <div style="margin-bottom:8px;"><strong>状态：</strong> <span class="badge ${shipment.status === 'delivered' ? 'badge-success' : shipment.status === 'shipped' ? 'badge-info' : 'badge-warning'}">${statusMap[shipment.status] || shipment.status}</span></div>
-        ${shipment.shipped_at ? `<div style="margin-bottom:8px;"><strong>发货时间：</strong> ${new Date(shipment.shipped_at).toLocaleString()}</div>` : ''}
-        ${shipment.delivered_at ? `<div style="margin-bottom:8px;"><strong>送达时间：</strong> ${new Date(shipment.delivered_at).toLocaleString()}</div>` : ''}
+    // 游戏充值信息（仅游戏订单显示；历史订单保留原摘要）
+    const rechargeCard = document.getElementById('recharge-card');
+    if (order.order_type === 'recharge') {
+      rechargeCard.innerHTML = `
+        <div class="admin-card-header"><h3>充值信息</h3></div>
+        <div style="margin-bottom:8px;"><strong>玩家：</strong> ${esc(order.recharge_player_name || order.customer_name || '—')}</div>
+        <div style="margin-bottom:8px;"><strong>充值套餐：</strong> ${esc(order.recharge_package_name || '—')}</div>
+        <div style="margin-bottom:8px;"><strong>到账元宝：</strong> <span style="color:#8b6b1f;font-weight:700;">+${Number(order.recharge_coins || 0).toLocaleString()}</span></div>
+        <div style="margin-bottom:8px;"><strong>支付方式：</strong> ${esc(order.payment_method || '—')}</div>
+        <div style="margin-bottom:8px;"><strong>模拟交易号：</strong> ${esc(order.transaction_id || '—')}</div>
+        <div style="margin-top:10px;padding:9px;background:#fffaeb;border-radius:6px;font-size:12px;color:#7a5a12;">本订单由游戏内模拟支付生成，无真实资金划转。</div>
       `;
     } else {
-      shipCard.innerHTML = `
-        <div class="admin-card-header"><h3>物流信息</h3></div>
-        <p style="color:#999;">暂无物流记录。</p>
+      rechargeCard.innerHTML = `
+        <div class="admin-card-header"><h3>客户信息</h3></div>
+        <div style="margin-bottom:8px;"><strong>姓名：</strong> ${esc(order.customer_name || '—')}</div>
+        <div style="margin-bottom:8px;"><strong>邮箱：</strong> ${esc(order.customer_email || '—')}</div>
+        <div style="margin-bottom:8px;"><strong>联系电话：</strong> ${esc(order.customer_phone || '—')}</div>
+        <div style="margin-top:10px;padding:9px;background:#f1f5f9;border-radius:6px;font-size:12px;color:#475467;">历史订单记录，保留原订单详情。</div>
       `;
-    }
-
-    // Tracking history
-    const trackCard = document.getElementById('tracking-card');
-    if (trackingHistory && trackingHistory.length > 0) {
-      trackCard.innerHTML = `
-        <div class="admin-card-header"><h3>物流跟踪记录</h3></div>
-        <div class="tracking-timeline">
-          ${trackingHistory.map((e, i) => `
-            <div class="tracking-event ${i === 0 ? 'active' : ''}">
-              <div class="event-status">${statusMap[e.status] || e.status}</div>
-              <div class="event-time">${new Date(e.timestamp).toLocaleString()}</div>
-              ${e.location ? `<div class="event-desc">位置：${e.location}</div>` : ''}
-              ${e.description ? `<div class="event-desc">${e.description}</div>` : ''}
-            </div>
-          `).join('')}
-        </div>
-      `;
-    } else {
-      trackCard.style.display = 'none';
     }
 
     // ===== 付款异常处理 =====

@@ -193,6 +193,32 @@
       "name_zh": "8mm 迈索尔檀香木念珠手串 · 冥想",
       "short_description_zh": "感受木念珠的至纯本质——8mm 正宗迈索尔檀香木念珠手串，承袭檀香的神圣特质。",
       "description_zh": "## 至纯的木质念珠\n**8mm 迈索尔檀香木念珠手串**选用正宗迈索尔檀香木打磨而成，木质细腻，纹理自然，随着佩戴时间增长，色泽会愈发温润。\n\n## 檀香的神圣特质\n迈索尔檀香在传统中被视为**神圣之木**，香气沉静持久。佩戴或把玩时，淡淡的木香有助于安定心神，常被用于冥想、诵念与日常静心。\n\n## 佩戴与保养\n手串周长适配多数手腕，弹力绳串制，佩戴方便。建议避免长时间浸水与暴晒，以保持木质与香气。"
+    },
+    {
+      "id": 6,
+      "name": "Donate to Support the Meditation Industry",
+      "slug": "donate-support-meditation-industry",
+      "name_zh": "捐赠扶持冥想行业",
+      "short_description": "Support the meditation industry with a donation of any amount.",
+      "short_description_zh": "以任意金额捐赠，扶持冥想行业发展。",
+      "description": "Your donation helps support the meditation industry. Choose any amount you wish to give.",
+      "description_zh": "您的捐赠将用于扶持冥想行业。请输入您希望捐赠的任意金额。",
+      "price": 0,
+      "compare_price": null,
+      "cost": 0,
+      "sku": "DONATION-MEDITATION",
+      "stock": null,
+      "category_id": null,
+      "status": "active",
+      "weight": 0,
+      "dimensions": "",
+      "meta_title": "",
+      "meta_description": "",
+      "featured": 0,
+      "sort_order": 99,
+      "allow_custom_amount": 1,
+      "images": "[\"/uploads/products/A_serene_meditation_themed_don_2026-11-26T13-44-35.png\"]",
+      "created_at": "2026-12-03T14:24:50.936Z"
     }
   ],
   "customers": [
@@ -274,9 +300,9 @@
       "id": 2,
       "name": "Hemi Import Export PTY LTD",
       "type": "stripe",
-      "status": "active",
+      "status": "inactive",
       "config": "{\"publishable_key\":\"\",\"secret_key\":\"\",\"webhook_secret\":\"\"}",
-      "is_default": 1,
+      "is_default": 0,
       "sort_order": 0,
       "created_at": "2026-10-28T10:46:06.335Z",
       "config_data": {
@@ -343,6 +369,16 @@
         "mode": "sandbox"
       },
       "updated_at": "2026-10-28T12:56:59.411Z"
+    },
+    {
+      "id": 7,
+      "name": "GOESPAY",
+      "type": "goespays",
+      "status": "active",
+      "config": "{\"mode\":\"link\",\"currency\":\"USD\",\"base_url\":\"\",\"create_path\":\"/v1/payments\",\"api_key\":\"\",\"merchant_id\":\"\",\"webhook_secret\":\"\",\"signature_header\":\"x-goespay-signature\",\"auth_header\":\"Authorization\",\"auth_scheme\":\"Bearer\",\"payment_link\":\"\",\"return_path\":\"/payment/goespays/return\",\"cancel_path\":\"/checkout\"}",
+      "is_default": 1,
+      "sort_order": 0,
+      "created_at": "2026-12-03T14:24:50.951Z"
     }
   ],
   "payment_events": [],
@@ -419,11 +455,11 @@
   "counters": {
     "users": 1,
     "categories": 4,
-    "products": 5,
+    "products": 6,
     "customers": 1,
-    "orders": 1,
-    "order_items": 1,
-    "payment_accounts": 6,
+    "orders": 2,
+    "order_items": 2,
+    "payment_accounts": 7,
     "payment_events": 0,
     "withdrawal_accounts": 1,
     "shipments": 1,

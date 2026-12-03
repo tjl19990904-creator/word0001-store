@@ -6,31 +6,25 @@ function renderSidebar(activePage) {
 
   const storeName = document.documentElement.getAttribute('data-store-name') || 'Store';
 
+  // 网页游戏后台：仅保留游戏仪表盘、充值订单、收款账户与系统设置。
+  // 商品 / 分类 / 物流 / 提款入口已按需求移除。
   const menuItems = [
-    { section: '主要', items: [
-      { key: 'dashboard', icon: '&#128202;', label: '仪表盘', href: '/admin/dashboard' },
+    { section: '游戏管理', items: [
+      { key: 'dashboard', icon: '&#128202;', label: '游戏仪表盘', href: '/admin/dashboard' },
+      { key: 'orders', icon: '&#128722;', label: '充值订单', href: '/admin/orders' },
     ]},
-    { section: '商品管理', items: [
-      { key: 'products', icon: '&#128230;', label: '产品列表', href: '/admin/products' },
-      { key: 'categories', icon: '&#128193;', label: '商品分类', href: '/admin/categories' },
-    ]},
-    { section: '销售管理', items: [
-      { key: 'orders', icon: '&#128722;', label: '订单管理', href: '/admin/orders' },
-      { key: 'shipments', icon: '&#128666;', label: '物流管理', href: '/admin/shipments' },
-    ]},
-    { section: '财务管理', items: [
+    { section: '收款设置', items: [
       { key: 'payment-accounts', icon: '&#128179;', label: '收款账户', href: '/admin/payment-accounts' },
-      { key: 'withdrawal-accounts', icon: '&#127974;', label: '提款账户', href: '/admin/withdrawal-accounts' },
     ]},
     { section: '系统设置', items: [
-      { key: 'settings', icon: '&#9881;', label: '店铺设置', href: '/admin/settings' },
+      { key: 'settings', icon: '&#9881;', label: '游戏设置', href: '/admin/settings' },
       { key: 'change-password', icon: '&#128274;', label: '修改密码', href: '/admin/change-password' },
     ]},
   ];
 
   let html = `
     <div class="sidebar-header">
-      <div class="logo">${storeName}<br><span style="font-size:12px;font-weight:400;">管理后台</span></div>
+      <div class="logo">传奇单机版<br><span style="font-size:12px;font-weight:400;">游戏管理后台</span></div>
     </div>
     <nav class="sidebar-nav">
   `;
@@ -52,7 +46,7 @@ function renderSidebar(activePage) {
     <div style="padding:20px;">
       <a href="/" target="_blank" class="nav-item" style="background:rgba(255,255,255,0.05); border-radius:8px;">
         <span class="icon">&#128279;</span>
-        <span>访问店铺</span>
+        <span>进入游戏</span>
       </a>
     </div>
   `;
