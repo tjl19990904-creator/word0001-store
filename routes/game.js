@@ -8,23 +8,41 @@ const express = require('express');
 const crypto = require('crypto');
 const db = require('../db/init');
 const renderPage = require('../lib/render');
-const { PACKAGES, findPackage, coinsFor } = require('../lib/game-packages');
+const {
+  MIN_RECHARGE_CENTS, COINS_PER_DOLLAR, QUICK_AMOUNTS,
+  parseAmountToCents, coinsForCents
+} = require('../lib/game-config');
 
 const router = express.Router();
 
-const PAY_METHODS = ['wechat', 'alipay', 'card'];
-const PAY_METHOD_NAMES = { wechat: '微信支付（模拟）', alipay: '支付宝（模拟）', card: '银行卡（模拟）' };
+// 仅保留银行卡（模拟）一种支付方式；微信、支付宝已移除。
+const PAY_METHOD_NAMES = { card: '银行卡（模拟）' };
 
 // 游戏首页（挂在 store 路由之前，覆盖原商城首页）
 router.get('/', (req, res) => {
-  renderPage(res, 'game.html', { packages: PACKAGES, pageTitle: '传奇单机版' });
+  renderPage(res, 'game.html', {
+    rechargeConfig: {
+      minAmount: MIN_RECHARGE_CENTS / 100,
+      coinsPerDollar: COINS_PER_DOLLAR,
+      quickAmounts: QUICK_AMOUNTS
+    },
+    pageTitle: '传奇单机版'
+  });
 });
 
-// 充值：金额与元宝数完全由服务端套餐表决定，不信任浏览器输入。
+// 充值：自定义金额，最低 5 美元、无业务上限；金额与元宝换算由服务端校验。
 router.post('/game/recharge', (req, res) => {
   const body = req.body || {};
-  const pkg = findPackage(body.packageId);
-  if (!pkg) return res.status(400).json({ success: false, error: '所选充值套餐不存在。' });
+  const amountCents = parseAmountToCents(body.amount);
+  if (amountCents === null) {
+    return res.status(400).json({ success: false, error: '金额格式无效，请输入数字金额（最多两位小数）。' });
+  }
+  if (amountCents < MIN_RECHARGE_CENTS) {
+    return res.status(400).json({
+      success: false,
+      error: '充值金额最低 ' + (MIN_RECHARGE_CENTS / 100).toFixed(2) + ' 美元。'
+    });
+  }
 
   const requestId = String(body.requestId || '').trim().slice(0, 120);
   if (!/^[A-Za-z0-9_-]{8,120}$/.test(requestId)) {
@@ -38,7 +56,7 @@ router.post('/game/recharge', (req, res) => {
       success: true,
       duplicate: true,
       orderNumber: existing.order_number,
-      packageName: existing.recharge_package_name || pkg.name,
+      packageName: '自定义充值',
       coins: Number(existing.recharge_coins) || 0,
       total: Number(existing.total) || 0,
       status: existing.payment_status
@@ -46,9 +64,8 @@ router.post('/game/recharge', (req, res) => {
   }
 
   const playerName = String(body.playerName || '').trim().slice(0, 60) || '无名战士';
-  const payMethod = PAY_METHODS.includes(body.payMethod) ? body.payMethod : 'wechat';
-  const coins = coinsFor(pkg);
-  const amount = Number(pkg.amount);
+  const coins = coinsForCents(amountCents);
+  const amount = amountCents / 100;
   const now = new Date();
   const orderNumber = 'RC-' + now.getTime() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
   const transactionId = 'SIM-' + crypto.randomBytes(8).toString('hex').toUpperCase();
@@ -70,24 +87,24 @@ router.post('/game/recharge', (req, res) => {
     total: amount,
     status: 'completed',
     payment_status: 'paid',
-    payment_method: PAY_METHOD_NAMES[payMethod],
+    payment_method: PAY_METHOD_NAMES.card,
     payment_account_id: null,
     notes: '传奇单机版游戏内模拟充值，无真实资金划转。',
     transaction_id: transactionId,
     paid_at: now.toISOString(),
     order_type: 'recharge',
     recharge_request_id: requestId,
-    recharge_package_id: pkg.id,
-    recharge_package_name: pkg.name,
+    recharge_package_id: 'custom',
+    recharge_package_name: '自定义充值',
     recharge_coins: coins,
-    recharge_pay_method: payMethod,
+    recharge_pay_method: 'card',
     recharge_player_name: playerName
   });
 
   db.insert('order_items', {
     order_id: orderResult.lastInsertRowid,
     product_id: null,
-    product_name: pkg.name + '（' + coins + ' 元宝）',
+    product_name: '自定义充值（' + coins + ' 元宝）',
     product_image: '',
     price: amount,
     quantity: 1,
@@ -99,7 +116,7 @@ router.post('/game/recharge', (req, res) => {
     success: true,
     duplicate: false,
     orderNumber,
-    packageName: pkg.name,
+    packageName: '自定义充值',
     coins,
     total: amount,
     status: 'paid'

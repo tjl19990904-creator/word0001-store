@@ -96,12 +96,15 @@
         <button class="modal-close" id="btn-close-recharge" aria-label="关闭">&times;</button>
       </div>
       <div id="recharge-step-1">
-        <div style="font-size:13px;color:var(--muted);margin-bottom:12px;">选择充值套餐（金额由服务端校验）</div>
-        <div class="pkg-grid" id="pkg-grid"></div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">输入充值金额（美元，最低 $5.00，上不封顶）</div>
+        <div class="amount-input-wrap">
+          <span>$</span>
+          <input type="number" id="recharge-amount" min="5" step="0.01" placeholder="5.00" inputmode="decimal">
+        </div>
+        <div class="quick-amounts" id="quick-amounts"></div>
+        <div class="coin-preview" id="coin-preview">到账元宝：—</div>
         <div class="pay-methods" id="pay-methods">
-          <button class="pay-method active" data-method="wechat">微信支付</button>
-          <button class="pay-method" data-method="alipay">支付宝</button>
-          <button class="pay-method" data-method="card">银行卡</button>
+          <button class="pay-method active" data-method="card">银行卡（模拟）</button>
         </div>
         <div class="pay-note">演示模式：本页为支付流程模拟，不会调用真实收款通道，也不会产生真实扣款。确认后系统生成一张已到账的充值订单，可在游戏后台查看订单与订单总额。</div>
         <div class="modal-actions">
@@ -130,7 +133,7 @@
 
   <div class="toast-wrap" id="toast-wrap"></div>
 
-  <script>window.GAME_PACKAGES = {{data:json:packages}};</script>
+  <script>window.GAME_CONFIG = {{data:json:rechargeConfig}};</script>
   <script src="/js/game.js"></script>
 </body>
 </html>

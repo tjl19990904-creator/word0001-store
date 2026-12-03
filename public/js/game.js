@@ -6,7 +6,7 @@
   'use strict';
 
   var SAVE_KEY = 'mir-web-save-v1';
-  var PACKAGES = window.GAME_PACKAGES || [];
+  var CONFIG = window.GAME_CONFIG || { minAmount: 5, coinsPerDollar: 10, quickAmounts: [5, 10, 50, 100, 500] };
 
   var MONSTERS = [
     { id: 'skull',  name: '骷髅战士',   emoji: '💀', level: 1,  hp: 60,  atk: 8,  def: 2,  exp: 20,  gold: 15,  scene: '沃玛森林' },
@@ -34,8 +34,7 @@
 
   var state = loadState();
   var autoTimer = null;
-  var selectedPkg = null;
-  var selectedMethod = 'wechat';
+  var selectedMethod = 'card';
   var paying = false;
   var lastRequestId = null;
 
@@ -277,22 +276,33 @@
   }
 
   /* ---------- 充值 ---------- */
-  function renderPackages() {
-    var grid = el('pkg-grid');
-    if (!grid) return;
-    if (!PACKAGES.length) {
-      grid.innerHTML = '<div style="color:var(--muted);font-size:13px;">套餐暂未加载，请刷新页面重试。</div>';
+  function amountToCents(value) {
+    var text = String(value === undefined || value === null ? '' : value).trim();
+    if (!/^\d{1,12}(\.\d{1,2})?$/.test(text)) return null;
+    var parts = text.split('.');
+    return Number(parts[0]) * 100 + (parts[1] ? Number((parts[1] + '00').slice(0, 2)) : 0);
+  }
+
+  function updateCoinPreview() {
+    var cents = amountToCents(el('recharge-amount').value);
+    var preview = el('coin-preview');
+    var minCents = Math.round(Number(CONFIG.minAmount || 5) * 100);
+    if (cents === null) { preview.textContent = '到账元宝：—'; return; }
+    if (cents < minCents) {
+      preview.textContent = '最低充值 ' + Number(CONFIG.minAmount || 5).toFixed(2) + ' 美元';
       return;
     }
-    grid.innerHTML = PACKAGES.map(function (pkg, index) {
-      var coins = (Number(pkg.baseCoins) || 0) + (Number(pkg.bonusCoins) || 0);
-      return '<div class="pkg-card' + (index === 0 ? ' active' : '') + '" data-pkg="' + pkg.id + '">' +
-        (pkg.bonusCoins ? '<span class="bonus">' + pkg.tag + '</span>' : '') +
-        '<div class="coins">' + coins + ' 元宝</div>' +
-        '<div class="name">' + pkg.name + '</div>' +
-        '<div class="price">¥ ' + Number(pkg.amount).toFixed(2) + '</div></div>';
+    var coins = Math.round(cents / 100 * (Number(CONFIG.coinsPerDollar) || 10));
+    preview.textContent = '到账元宝：+' + coins.toLocaleString();
+  }
+
+  function renderQuickAmounts() {
+    var host = el('quick-amounts');
+    if (!host) return;
+    var amounts = CONFIG.quickAmounts || [5, 10, 50, 100, 500];
+    host.innerHTML = amounts.map(function (value) {
+      return '<button type="button" data-amount="' + Number(value) + '">$' + Number(value) + '</button>';
     }).join('');
-    selectedPkg = PACKAGES[0];
   }
 
   function showStep(step) {
@@ -304,7 +314,8 @@
 
   function openRecharge() {
     stopAuto();
-    renderPackages();
+    el('recharge-amount').value = '';
+    updateCoinPreview();
     showStep(1);
     el('recharge-mask').classList.add('show');
     loadOrders();
@@ -321,7 +332,11 @@
 
   function pay() {
     if (paying) return;
-    if (!selectedPkg) { toast('请选择充值套餐', 'bad'); return; }
+    var amount = String(el('recharge-amount').value || '').trim();
+    var cents = amountToCents(amount);
+    var minCents = Math.round(Number(CONFIG.minAmount || 5) * 100);
+    if (cents === null) { toast('请输入有效金额（最多两位小数）', 'bad'); return; }
+    if (cents < minCents) { toast('充值金额最低 ' + Number(CONFIG.minAmount || 5).toFixed(2) + ' 美元', 'bad'); return; }
     paying = true;
     lastRequestId = makeRequestId();
     showStep(2);
@@ -331,7 +346,7 @@
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       credentials: 'same-origin',
       body: JSON.stringify({
-        packageId: selectedPkg.id,
+        amount: amount,
         playerName: state.name,
         payMethod: selectedMethod,
         requestId: lastRequestId
@@ -345,7 +360,7 @@
         saveState();
         render();
         el('recharge-result').innerHTML = '订单号：<b>' + escapeHtml(result.data.orderNumber) + '</b><br>' +
-          '套餐：<b>' + escapeHtml(result.data.packageName) + '</b><br>' +
+          '充值金额：<b>$' + Number(result.data.total).toFixed(2) + '</b><br>' +
           '到账元宝：<b style="color:var(--gold);font-size:20px;">+' + Number(result.data.coins) + '</b><br>' +
           '当前元宝余额：<b>' + state.coins + '</b>';
         showStep(3);
@@ -419,14 +434,12 @@
     var btn = event.target.closest('[data-equip]');
     if (btn) upgrade(btn.getAttribute('data-equip'));
   });
-  el('pkg-grid').addEventListener('click', function (event) {
-    var card = event.target.closest('[data-pkg]');
-    if (!card) return;
-    var id = card.getAttribute('data-pkg');
-    selectedPkg = null;
-    for (var i = 0; i < PACKAGES.length; i++) if (PACKAGES[i].id === id) selectedPkg = PACKAGES[i];
-    var cards = el('pkg-grid').querySelectorAll('.pkg-card');
-    for (var j = 0; j < cards.length; j++) cards[j].classList.toggle('active', cards[j] === card);
+  el('recharge-amount').addEventListener('input', updateCoinPreview);
+  el('quick-amounts').addEventListener('click', function (event) {
+    var btn = event.target.closest('[data-amount]');
+    if (!btn) return;
+    el('recharge-amount').value = btn.getAttribute('data-amount');
+    updateCoinPreview();
   });
   el('pay-methods').addEventListener('click', function (event) {
     var btn = event.target.closest('[data-method]');
@@ -438,6 +451,7 @@
 
   /* ---------- 启动 ---------- */
   render();
+  renderQuickAmounts();
   log('欢迎来到传奇单机版！选择怪物开始战斗。', 'gold');
   loadOrders();
 })();
