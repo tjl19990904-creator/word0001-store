@@ -120,7 +120,8 @@ router.post('/game/register', (req, res) => {
     atk: stats.atk, def: stats.def,
     gold: 0, coins: 0, total_recharged: 0,
     equipment: JSON.stringify({ weapon: 0, armor: 0, helmet: 0 }),
-    x: 0, y: 0,
+    // 新玩家从世界中心附近出生（地图 1280x800）
+    x: 620, y: 380,
     monster_id: 'skull', monster_hp: 60
   });
   const player = db.findOne('players', { id: created.lastInsertRowid });

@@ -27,13 +27,20 @@
     { id: 'dragon', nameKey: 'game.monsters.dragon', sceneKey: 'game.scenes.dragon', emoji: '🐉', level: 15, hp: 1000, atk: 70, def: 30, exp: 600, gold: 500, color: '#9b6fd4' }
   ];
 
+  // 分布在更大的世界地图上的怪物点
   var SPAWNS = [
-    { monster: 'skull',  x: 120, y: 90 },
-    { monster: 'skull',  x: 480, y: 300 },
-    { monster: 'orc',    x: 300, y: 130 },
-    { monster: 'zuma',   x: 520, y: 110 },
-    { monster: 'demon',  x: 180, y: 330 },
-    { monster: 'dragon', x: 560, y: 220 }
+    { monster: 'skull',  x: 150, y: 120 },
+    { monster: 'skull',  x: 420, y: 260 },
+    { monster: 'skull',  x: 880, y: 180 },
+    { monster: 'orc',    x: 300, y: 140 },
+    { monster: 'orc',    x: 700, y: 520 },
+    { monster: 'orc',    x: 1100, y: 380 },
+    { monster: 'zuma',   x: 560, y: 110 },
+    { monster: 'zuma',   x: 980, y: 640 },
+    { monster: 'demon',  x: 220, y: 360 },
+    { monster: 'demon',  x: 820, y: 700 },
+    { monster: 'dragon', x: 1150, y: 200 },
+    { monster: 'dragon', x: 640, y: 640 }
   ];
 
   var EQUIPMENT_DEFS = [
@@ -56,7 +63,10 @@
   var battleActive = false;
   var saveTimer = null;
 
-  var MAP_W = 640, MAP_H = 420, TILE = 28;
+  // 世界尺寸远大于视口，相机跟随玩家；小地图显示全世界。
+  var MAP_W = 1280, MAP_H = 800, TILE = 28;
+  var VIEW_W = 640, VIEW_H = 420;
+  var camX = 0, camY = 0;
   var canvas, ctx;
 
   function el(id) { return document.getElementById(id); }
@@ -216,70 +226,218 @@
     drawMap();
   }
 
-  function drawPixelSprite(x, y, palette, size) {
-    var s = size || 3;
-    var rows = [
-      '..HHHH..', '.HHHHHH.', '.HSSSSH.', '..SSSS..', '.BBBBBB.',
-      'WBBBBBBW', '.BBBBBB.', '..BBBB..', '..L..L..', '..L..L..'
-    ];
-    for (var r = 0; r < rows.length; r++) {
-      for (var c = 0; c < rows[r].length; c++) {
-        var ch = rows[r][c];
-        if (ch === '.') continue;
-        var color = ch === 'H' ? palette.skin : ch === 'S' ? palette.hair : ch === 'B' ? palette.body : ch === 'W' ? palette.weapon : palette.boots;
+  // 精细像素角色：16x20 点阵，含头发、眼睛、瞳孔、鼻子、嘴巴、衣服、腰带、武器。
+  // 图例：.透明 H头发 S皮肤(脸) E眼白 P瞳孔 N鼻子 M嘴 B衣服 A护甲 W武器 L腿 K靴 G金饰
+  var HERO_SPRITE = [
+    '.....HHHHHH.....',
+    '....HHHHHHHH....',
+    '...HHHHHHHHHH...',
+    '...HHSSSSSSHH...',
+    '..HHSSSSSSSSHH..',
+    '..HHSSSSSSSSHH..',
+    '..HSSENSSENSSH..',
+    '..HSSENSSENSSH..',
+    '..HSSSNNSNSSSH..',
+    '..HSSSSMMSSSSH..',
+    '...HSSSSSSSSH...',
+    '....SSGGGGSS....',
+    '...AABBBBBBAA...',
+    '..AABBBBBBBBAA..',
+    'W.AABBBBBBBBAA.W',
+    'W..AABBBBBBAA..W',
+    'W...BBBBBBBB...W',
+    'W....BBBBBB....W',
+    '.....LL..LL.....',
+    '.....KK..KK.....'
+  ];
+
+  function spriteColor(ch, palette) {
+    switch (ch) {
+      case 'H': return palette.hair;
+      case 'S': case 'E': return palette.skin;
+      case 'P': return '#1a1410';
+      case 'N': return '#c98f6a';
+      case 'M': return '#8a3b32';
+      case 'B': return palette.body;
+      case 'A': return palette.armor;
+      case 'W': return palette.weapon;
+      case 'L': return '#2f3a52';
+      case 'K': return palette.boots;
+      case 'G': return '#e8b84b';
+      default: return null;
+    }
+  }
+
+  function drawPixelSprite(sx, sy, palette, size) {
+    var s = size || 2;
+    for (var r = 0; r < HERO_SPRITE.length; r++) {
+      var row = HERO_SPRITE[r];
+      for (var c = 0; c < row.length; c++) {
+        var color = spriteColor(row[c], palette);
+        if (!color) continue;
         ctx.fillStyle = color;
-        ctx.fillRect(x + c * s, y + r * s, s, s);
+        ctx.fillRect(Math.round(sx + c * s), Math.round(sy + r * s), s, s);
+        // 眼睛高光：瞳孔旁一个浅色像素，更有神
+        if (row[c] === 'P') {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(sx + c * s), Math.round(sy + r * s), 1, 1);
+        }
       }
     }
+  }
+
+  // 世界装饰：固定坐标的树、花、石头、水面，坐标在世界范围内
+  var DECOR = (function () {
+    var arr = [];
+    for (var i = 0; i < 70; i++) {
+      arr.push({ type: 'tree', x: (i * 137 + 40) % MAP_W, y: (i * 89 + 30) % MAP_H });
+    }
+    for (var j = 0; j < 90; j++) {
+      arr.push({ type: j % 3 === 0 ? 'rock' : 'flower', x: (j * 211 + 70) % MAP_W, y: (j * 151 + 55) % MAP_H });
+    }
+    return arr;
+  })();
+
+  function updateCamera() {
+    if (!player) return;
+    camX = Math.max(0, Math.min(MAP_W - VIEW_W, player.x - VIEW_W / 2));
+    camY = Math.max(0, Math.min(MAP_H - VIEW_H, player.y - VIEW_H / 2));
   }
 
   function drawMap() {
     if (!ctx || !player) return;
     var W = canvas.width, H = canvas.height;
+    updateCamera();
+
+    // 草地底色 + 棋盘格（按世界坐标，滚动时纹理稳定）
     ctx.fillStyle = '#1d2b23'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#243a2c';
-    for (var gy = 0; gy < H; gy += TILE) {
-      for (var gx = 0; gx < W; gx += TILE) {
-        if ((gx / TILE + gy / TILE) % 2 === 0) ctx.fillRect(gx, gy, TILE, TILE);
+    var startGX = Math.floor(camX / TILE), startGY = Math.floor(camY / TILE);
+    for (var gy = 0; gy < H + TILE; gy += TILE) {
+      for (var gx = 0; gx < W + TILE; gx += TILE) {
+        var wx = startGX + Math.floor(gx / TILE), wy = startGY + Math.floor(gy / TILE);
+        if ((wx + wy) % 2 === 0) {
+          ctx.fillRect(gx - (camX % TILE), gy - (camY % TILE), TILE, TILE);
+        }
       }
     }
-    ctx.fillStyle = '#3a352a';
-    ctx.fillRect(0, 180, W, 60);
-    ctx.fillRect(300, 0, 44, H);
-    var trees = [[40,40],[90,250],[240,60],[400,350],[600,60],[30,360],[580,300]];
-    trees.forEach(function (t) {
-      ctx.fillStyle = '#3b2a1c'; ctx.fillRect(t[0], t[1] + 18, 8, 14);
-      ctx.fillStyle = '#2e6b3e'; ctx.fillRect(t[0] - 6, t[1], 20, 20);
-      ctx.fillStyle = '#3f8a4e'; ctx.fillRect(t[0] - 2, t[1] - 6, 12, 10);
-    });
-    ctx.fillStyle = '#e8c86a'; ctx.fillRect(330, 86, 18, 26);
-    ctx.fillStyle = '#fff'; ctx.font = '10px sans-serif'; ctx.fillText(gt('game.map.npc'), 322, 80);
 
+    // 世界道路（横向与纵向）
+    ctx.fillStyle = '#3a352a';
+    ctx.fillRect(0 - camX, 380 - camY, MAP_W, 56);
+    ctx.fillRect(620 - camX, 0 - camY, 52, MAP_H);
+
+    // 小河（蓝色带）
+    ctx.fillStyle = '#204a63';
+    ctx.fillRect(0 - camX, 660 - camY, MAP_W, 34);
+    ctx.fillStyle = '#2b6a8a';
+    ctx.fillRect(0 - camX, 666 - camY, MAP_W, 22);
+
+    // 装饰物（只画视口内）
+    DECOR.forEach(function (d) {
+      var x = d.x - camX, y = d.y - camY;
+      if (x < -30 || y < -30 || x > W + 30 || y > H + 30) return;
+      if (d.type === 'tree') {
+        ctx.fillStyle = '#3b2a1c'; ctx.fillRect(x, y + 16, 7, 12);
+        ctx.fillStyle = '#2e6b3e'; ctx.fillRect(x - 7, y, 21, 19);
+        ctx.fillStyle = '#3f8a4e'; ctx.fillRect(x - 3, y - 6, 13, 10);
+      } else if (d.type === 'rock') {
+        ctx.fillStyle = '#6b7280'; ctx.fillRect(x, y, 10, 7);
+        ctx.fillStyle = '#8b95a3'; ctx.fillRect(x + 2, y - 2, 6, 4);
+      } else {
+        ctx.fillStyle = d.x % 2 ? '#d9483b' : '#e8b84b';
+        ctx.fillRect(x, y, 3, 3);
+        ctx.fillStyle = '#3f8a4e'; ctx.fillRect(x + 1, y + 3, 1, 3);
+      }
+    });
+
+    // NPC（长者）
+    var npcX = 660 - camX, npcY = 340 - camY;
+    if (npcX > -20 && npcY > -20 && npcX < W + 20 && npcY < H + 20) {
+      ctx.fillStyle = '#e8c86a'; ctx.fillRect(npcX, npcY, 16, 24);
+      ctx.fillStyle = '#fff'; ctx.font = '10px sans-serif'; ctx.fillText(gt('game.map.npc'), npcX - 4, npcY - 5);
+    }
+
+    // 怪物（世界坐标）
     SPAWNS.forEach(function (spawn) {
+      var x = spawn.x - camX, y = spawn.y - camY;
+      if (x < -20 || y < -20 || x > W + 20 || y > H + 20) return;
       var m = findMonster(spawn.monster);
       ctx.fillStyle = m.color;
-      ctx.fillRect(spawn.x, spawn.y, 14, 14);
+      ctx.fillRect(x, y, 14, 14);
       ctx.fillStyle = '#000';
-      ctx.fillRect(spawn.x + 3, spawn.y + 4, 3, 3);
-      ctx.fillRect(spawn.x + 9, spawn.y + 4, 3, 3);
+      ctx.fillRect(x + 3, y + 4, 3, 3);
+      ctx.fillRect(x + 9, y + 4, 3, 3);
     });
 
+    // 玩家（屏幕中心附近）
     var info = CLASS_INFO[player.characterClass] || CLASS_INFO.warrior;
-    var px = Math.max(0, Math.min(W - 32, player.x));
-    var py = Math.max(0, Math.min(H - 40, player.y));
-    drawPixelSprite(px, py, { skin: '#e0b48c', hair: '#2a2118', body: info.color, weapon: '#cfd3da', boots: '#3a2a1c' }, 4);
-    ctx.fillStyle = '#fff'; ctx.font = '10px sans-serif';
-    ctx.fillText(player.username, px - 4, py - 6);
+    var sx = player.x - camX, sy = player.y - camY;
+    drawPixelSprite(sx - 24, sy - 30, {
+      skin: '#e6b88c', hair: '#2a2118', body: info.color,
+      armor: shade(info.color, -25), weapon: '#d8dde6', boots: '#3a2a1c'
+    }, 3);
+    // 脚下阴影，让角色更立体
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillRect(sx - 12, sy + 30, 24, 5);
+    ctx.fillStyle = '#fff'; ctx.font = '11px sans-serif';
+    ctx.fillText(player.username, sx - 18, sy - 34);
+
+    drawMinimap();
+  }
+
+  // 颜色变暗（用于护甲阴影）
+  function shade(hex, amount) {
+    var n = parseInt(hex.slice(1), 16);
+    var r = Math.max(0, Math.min(255, (n >> 16) + amount));
+    var g = Math.max(0, Math.min(255, ((n >> 8) & 0xff) + amount));
+    var b = Math.max(0, Math.min(255, (n & 0xff) + amount));
+    return 'rgb(' + r + ',' + g + ',' + b + ')';
+  }
+
+  // 左上角小地图：整个世界缩略 + 玩家/怪物/NPC 标记 + 当前视口框
+  function drawMinimap() {
+    var mw = 128, mh = 80, mx = 8, my = 8;
+    ctx.fillStyle = 'rgba(8,12,20,0.82)';
+    ctx.fillRect(mx - 2, my - 2, mw + 4, mh + 4);
+    ctx.strokeStyle = '#e8b84b'; ctx.lineWidth = 1;
+    ctx.strokeRect(mx - 2, my - 2, mw + 4, mh + 4);
+    ctx.fillStyle = '#1d2b23'; ctx.fillRect(mx, my, mw, mh);
+    // 道路
+    ctx.fillStyle = '#4a4536';
+    ctx.fillRect(mx, my + 380 / MAP_H * mh, mw, 56 / MAP_H * mh);
+    ctx.fillRect(mx + 620 / MAP_W * mw, my, 52 / MAP_W * mw, mh);
+    // 河
+    ctx.fillStyle = '#2b6a8a';
+    ctx.fillRect(mx, my + 660 / MAP_H * mh, mw, 34 / MAP_H * mh);
+    // 怪物点
+    SPAWNS.forEach(function (s) {
+      var m = findMonster(s.monster);
+      ctx.fillStyle = m.color;
+      ctx.fillRect(mx + s.x / MAP_W * mw - 1, my + s.y / MAP_H * mh - 1, 2, 2);
+    });
+    // NPC
+    ctx.fillStyle = '#e8c86a';
+    ctx.fillRect(mx + 660 / MAP_W * mw - 1, my + 340 / MAP_H * mh - 1, 2, 2);
+    // 视口框
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.strokeRect(mx + camX / MAP_W * mw, my + camY / MAP_H * mh,
+      VIEW_W / MAP_W * mw, VIEW_H / MAP_H * mh);
+    // 玩家（红点）
+    ctx.fillStyle = '#ff4d4d';
+    ctx.fillRect(mx + player.x / MAP_W * mw - 2, my + player.y / MAP_H * mh - 2, 4, 4);
+    ctx.fillStyle = '#fff'; ctx.font = '9px sans-serif';
+    ctx.fillText(gt('game.map.title'), mx + 2, my + mh + 10);
   }
 
   function move(dx, dy) {
     if (!player || battleActive) return;
-    player.x = Math.max(0, Math.min(MAP_W - 32, player.x + dx));
-    player.y = Math.max(0, Math.min(MAP_H - 40, player.y + dy));
+    player.x = Math.max(0, Math.min(MAP_W - 16, player.x + dx));
+    player.y = Math.max(0, Math.min(MAP_H - 20, player.y + dy));
     drawMap();
     for (var i = 0; i < SPAWNS.length; i++) {
       var s = SPAWNS[i];
-      if (Math.abs(s.x - player.x) < 22 && Math.abs(s.y - player.y) < 22) { enterBattle(s.monster); break; }
+      if (Math.abs(s.x - player.x) < 20 && Math.abs(s.y - player.y) < 20) { enterBattle(s.monster); break; }
     }
   }
 
@@ -306,8 +464,9 @@
       canvas.addEventListener('click', function (e) {
         if (!player || battleActive) return;
         var rect = canvas.getBoundingClientRect();
-        var tx = (e.clientX - rect.left) / rect.width * canvas.width;
-        var ty = (e.clientY - rect.top) / rect.height * canvas.height;
+        // 屏幕坐标 → 世界坐标（加上相机偏移）
+        var tx = (e.clientX - rect.left) / rect.width * canvas.width + camX;
+        var ty = (e.clientY - rect.top) / rect.height * canvas.height + camY;
         var dx = tx - player.x, dy = ty - player.y;
         var len = Math.sqrt(dx * dx + dy * dy) || 1;
         move(Math.round(dx / len * 12), Math.round(dy / len * 12));
