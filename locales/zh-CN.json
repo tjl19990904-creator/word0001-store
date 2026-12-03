@@ -559,6 +559,46 @@
       "zh": "简体中文",
       "fr": "Français",
       "fon": "Fon (Bénin)"
+    },
+    "account": {
+      "title": "玩家登录",
+      "register": "注册",
+      "login": "登录",
+      "logout": "退出登录",
+      "username": "玩家名",
+      "password": "密码",
+      "confirmPassword": "确认密码",
+      "chooseClass": "选择职业",
+      "loggedInAs": "当前玩家",
+      "errUsername": "玩家名需为 2-24 位字母、数字、下划线或中文。",
+      "errPassword": "密码长度需为 6-128 位。",
+      "errMismatch": "两次输入的密码不一致。",
+      "errRegister": "注册失败",
+      "errLogin": "登录失败",
+      "welcome": "欢迎，{name}！",
+      "needLogin": "请先登录",
+      "saved": "进度已保存",
+      "autosave": "已自动保存"
+    },
+    "classes": {
+      "warrior": "战士",
+      "mage": "法师",
+      "taoist": "道士",
+      "warriorDesc": "高生命高防御，近战强悍。",
+      "mageDesc": "高魔法高攻击，法术威力大。",
+      "taoistDesc": "属性均衡，擅长辅助。"
+    },
+    "map": {
+      "title": "世界地图",
+      "moveHint": "使用 WASD / 方向键或屏幕方向键移动",
+      "npc": "长者",
+      "monsterHere": "附近有 {monster}！",
+      "battle": "战斗",
+      "walk": "行走",
+      "attackMonster": "攻击",
+      "enterBattle": "进入战斗",
+      "leaveBattle": "离开战斗",
+      "totalRecharged": "累计充值"
     }
   }
 }

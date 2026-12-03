@@ -22,8 +22,8 @@
       <span>{{t:game.top.coins}} <b id="top-coins">0</b></span>
     </div>
     <div class="topbar-actions">
-      <button class="btn btn-sm" id="btn-reset" title="{{t:game.btn.reset}}">{{t:game.btn.reset}}</button>
-      <button class="btn btn-recharge" id="btn-open-recharge">{{t:game.btn.recharge}}</button>
+      <button class="btn btn-sm" id="btn-logout" style="display:none;">{{t:game.account.logout}}</button>
+      <button class="btn btn-recharge" id="btn-open-recharge" style="display:none;">{{t:game.btn.recharge}}</button>
     </div>
   </header>
 
@@ -33,13 +33,44 @@
     {{gameLangLinks}}
   </nav>
 
-  <div class="game-layout">
+  <!-- 登录 / 注册面板 -->
+  <div class="login-wrap" id="login-wrap">
+    <div class="login-card">
+      <h2>⚔ {{t:game.account.title}}</h2>
+      <div class="login-tabs">
+        <button class="login-tab active" data-tab="login">{{t:game.account.login}}</button>
+        <button class="login-tab" data-tab="register">{{t:game.account.register}}</button>
+      </div>
+      <div id="login-form">
+        <label>{{t:game.account.username}}</label>
+        <input type="text" id="login-username" autocomplete="username" maxlength="24">
+        <label>{{t:game.account.password}}</label>
+        <input type="password" id="login-password" autocomplete="current-password" maxlength="128">
+        <button class="btn btn-primary btn-block" id="btn-login">{{t:game.account.login}}</button>
+      </div>
+      <div id="register-form" style="display:none;">
+        <label>{{t:game.account.username}}</label>
+        <input type="text" id="reg-username" autocomplete="username" maxlength="24">
+        <label>{{t:game.account.password}}</label>
+        <input type="password" id="reg-password" autocomplete="new-password" maxlength="128">
+        <label>{{t:game.account.confirmPassword}}</label>
+        <input type="password" id="reg-password2" autocomplete="new-password" maxlength="128">
+        <label>{{t:game.account.chooseClass}}</label>
+        <div class="class-grid" id="class-grid"></div>
+        <button class="btn btn-primary btn-block" id="btn-register">{{t:game.account.register}}</button>
+      </div>
+      <div class="login-msg" id="login-msg"></div>
+    </div>
+  </div>
+
+  <!-- 游戏主体 -->
+  <div class="game-layout" id="game-layout" style="display:none;">
     <!-- 左：角色 -->
     <section class="panel">
       <h3>{{t:game.char.title}}</h3>
-      <div class="avatar">🧙</div>
+      <div class="avatar" id="avatar">🧙</div>
       <div class="char-name" id="char-name">{{t:game.char.nameless}}</div>
-      <div class="char-class">{{t:game.char.className}}</div>
+      <div class="char-class" id="char-class">{{t:game.char.className}}</div>
       <div class="stat-row"><span>{{t:game.char.hp}}</span><span id="stat-hp-text">100 / 100</span></div>
       <div class="bar hp"><i id="bar-hp" style="width:100%"></i></div>
       <div class="stat-row"><span>{{t:game.char.mp}}</span><span id="stat-mp-text">30 / 30</span></div>
@@ -50,14 +81,30 @@
       <div class="stat-row"><span>{{t:game.char.def}}</span><span id="stat-def">6</span></div>
       <div class="stat-row"><span>{{t:game.char.gold}}</span><span id="stat-gold">0</span></div>
       <div class="stat-row"><span>{{t:game.char.coins}}</span><span id="stat-coins">0</span></div>
+      <div class="stat-row"><span>{{t:game.map.totalRecharged}}</span><span id="stat-total">0</span></div>
       <h3 style="margin-top:18px;">{{t:game.equip.title}}</h3>
       <div class="equip-list" id="equip-list"></div>
     </section>
 
-    <!-- 中：战斗 -->
+    <!-- 中：地图 + 战斗 -->
     <div class="center-col">
       <section class="panel">
-        <h3>{{t:game.battle.title}} · <span id="scene-name">{{t:game.scenes.forest}}</span></h3>
+        <h3>{{t:game.map.title}} · <span id="scene-name">{{t:game.scenes.forest}}</span></h3>
+        <div class="map-wrap">
+          <canvas id="game-canvas" width="640" height="420"></canvas>
+          <div class="map-hint">{{t:game.map.moveHint}}</div>
+        </div>
+        <div class="dpad" id="dpad">
+          <button data-dir="up">▲</button>
+          <div class="dpad-mid">
+            <button data-dir="left">◀</button>
+            <button data-dir="down">▼</button>
+            <button data-dir="right">▶</button>
+          </div>
+        </div>
+      </section>
+      <section class="panel" id="battle-panel" style="display:none;">
+        <h3>{{t:game.battle.title}} · <span id="battle-scene">{{t:game.scenes.forest}}</span></h3>
         <div class="battle-hero" id="battle-hero">
           <div class="monster-emoji" id="monster-emoji">💀</div>
           <div class="monster-name" id="monster-name">{{t:game.monsters.skull}}</div>
@@ -70,6 +117,7 @@
           <button class="btn" id="btn-skill">{{t:game.btn.skill}}</button>
           <button class="btn" id="btn-heal">{{t:game.btn.heal}}</button>
           <button class="btn" id="btn-auto">{{t:game.btn.auto}}</button>
+          <button class="btn" id="btn-leave-battle">{{t:game.map.leaveBattle}}</button>
         </div>
       </section>
       <section class="panel">

@@ -463,7 +463,9 @@
     "payment_events": 0,
     "withdrawal_accounts": 1,
     "shipments": 1,
-    "shipment_tracking": 0
+    "shipment_tracking": 0,
+    "players": 0
   },
-  "cart_items": []
+  "cart_items": [],
+  "players": []
 }

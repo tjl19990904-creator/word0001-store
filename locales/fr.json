@@ -125,6 +125,46 @@
       "zh": "简体中文",
       "fr": "Français",
       "fon": "Fon (Bénin)"
+    },
+    "account": {
+      "title": "Connexion joueur",
+      "register": "S’inscrire",
+      "login": "Se connecter",
+      "logout": "Déconnexion",
+      "username": "Nom du joueur",
+      "password": "Mot de passe",
+      "confirmPassword": "Confirmer le mot de passe",
+      "chooseClass": "Choisissez votre classe",
+      "loggedInAs": "Joueur connecté",
+      "errUsername": "Le nom doit contenir 2 à 24 lettres, chiffres, tirets bas ou caractères chinois.",
+      "errPassword": "Le mot de passe doit contenir 6 à 128 caractères.",
+      "errMismatch": "Les mots de passe ne correspondent pas.",
+      "errRegister": "Échec de l’inscription",
+      "errLogin": "Échec de la connexion",
+      "welcome": "Bienvenue, {name} !",
+      "needLogin": "Veuillez d’abord vous connecter",
+      "saved": "Progression enregistrée",
+      "autosave": "Enregistré automatiquement"
+    },
+    "classes": {
+      "warrior": "Guerrier",
+      "mage": "Mage",
+      "taoist": "Taoïste",
+      "warriorDesc": "Vie et défense élevées, combat rapproché puissant.",
+      "mageDesc": "Magie et attaque élevées, sorts puissants.",
+      "taoistDesc": "Statistiques équilibrées, spécialiste du soutien."
+    },
+    "map": {
+      "title": "Carte du monde",
+      "moveHint": "Utilisez WASD / les flèches ou le pavé à l’écran pour bouger",
+      "npc": "Ancien",
+      "monsterHere": "Un {monster} est proche !",
+      "battle": "Combat",
+      "walk": "Marcher",
+      "attackMonster": "Attaquer",
+      "enterBattle": "Entrer en combat",
+      "leaveBattle": "Quitter le combat",
+      "totalRecharged": "Total rechargé"
     }
   },
   "lang": {

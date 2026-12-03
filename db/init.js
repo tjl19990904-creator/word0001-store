@@ -19,6 +19,7 @@ if (!fs.existsSync(dataDir)) {
 // Default database structure
 const defaultDb = {
   users: [],
+  players: [], // 游戏玩家账号：密码哈希、职业、等级、金币/元宝、位置等
   categories: [],
   products: [],
   customers: [],
@@ -32,7 +33,7 @@ const defaultDb = {
   shipment_tracking: [],
   settings: {},
   counters: {
-    users: 0, categories: 0, products: 0, customers: 0, cart_items: 0,
+    users: 0, players: 0, categories: 0, products: 0, customers: 0, cart_items: 0,
     orders: 0, order_items: 0, payment_accounts: 0, payment_events: 0,
     withdrawal_accounts: 0, shipments: 0, shipment_tracking: 0
   }

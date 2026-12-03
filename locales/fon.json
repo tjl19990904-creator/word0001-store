@@ -125,6 +125,46 @@
       "zh": "简体中文",
       "fr": "Français",
       "fon": "Fon (Bénin)"
+    },
+    "account": {
+      "title": "Gbɛtɔ́ azɔ̌n",
+      "register": "Wɛ gbɛtɔ́",
+      "login": "Yi azɔ̌n mɛ",
+      "logout": "Te azɔ̌n",
+      "username": "Gbɛtɔ́ nyikɔ",
+      "password": "Afɔ́nú xó",
+      "confirmPassword": "Afɔ́nú xó ɖokpo",
+      "chooseClass": "Zé azɔ̌n tɔn",
+      "loggedInAs": "Gbɛtɔ́ azɔ̌n mɛ",
+      "errUsername": "Nyikɔ ɖo 2 yì 24 mɛvo lɛ, sika, alo gbè Sinu.",
+      "errPassword": "Afɔ́nú xó ɖo 6 yì 24 mɛvo wɛ.",
+      "errMismatch": "Afɔ́nú xó lɛ kpan ɖe.",
+      "errRegister": "Wɛ gbɛtɔ́ gble",
+      "errLogin": "Azɔ̌n yi gble",
+      "welcome": "Afligba, {name}!",
+      "needLogin": "Zé azɔ̌n mɛ wɛ",
+      "saved": "Afɔ́nú nɔ",
+      "autosave": "Nɔ kpoɖo"
+    },
+    "classes": {
+      "warrior": "Sɔ́jia",
+      "mage": "Azɛntɔ́",
+      "taoist": "Yɛhwɛtɔ́",
+      "warriorDesc": "Agbaza kpo hlɔnhlɔn kpo gã, zan sɔ́jia.",
+      "mageDesc": "Azu kpo hɛn kpo gã, azɛn gã.",
+      "taoistDesc": "Hlɔnhlɔn lɛ kpan, nɔ kpede gbɛtɔ́."
+    },
+    "map": {
+      "title": "Ayi mɛ",
+      "moveHint": "Zan WASD alo afɔ́nú kpɔ́n azɔ̌n mɛ",
+      "npc": "Mɛxo",
+      "monsterHere": "Mɔ̀nstrɛ {monster} ɖo finɛ!",
+      "battle": "Zon",
+      "walk": "Zon lin",
+      "attackMonster": "Hɛn",
+      "enterBattle": "Yi zon mɛ",
+      "leaveBattle": "Te zon",
+      "totalRecharged": "Akwɛ̀ kplé bǐ"
     }
   },
   "lang": {

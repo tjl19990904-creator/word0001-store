@@ -1,11 +1,17 @@
 // ============================================================================
-// 传奇单机版 · 游戏页与模拟充值
-//   GET  /            游戏主页
-//   POST /game/recharge  模拟支付：服务端按套餐定价、落库充值订单、直接到账
-//   GET  /game/orders    按玩家名返回其充值订单（供游戏内“我的充值记录”）
+// 传奇单机版 · 游戏页、玩家账号与模拟充值
+//   GET  /                  游戏主页
+//   POST /game/register     注册玩家（玩家名+密码+职业）
+//   POST /game/login        登录
+//   POST /game/logout       登出
+//   GET  /game/me           当前玩家状态（含元宝余额）
+//   POST /game/save         保存玩家单机进度（等级/金币/位置等）
+//   POST /game/recharge     模拟支付：绑定登录玩家，落库订单并到账元宝
+//   GET  /game/orders       当前登录玩家的充值记录
 // ============================================================================
 const express = require('express');
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const db = require('../db/init');
 const renderPage = require('../lib/render');
 const i18n = require('../lib/i18n');
@@ -22,19 +28,53 @@ function escapeHtml(value) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-// 仅保留银行卡（模拟）一种支付方式；微信、支付宝已移除。
 const PAY_METHOD_NAMES = { card: '银行卡（模拟）' };
+const CLASSES = {
+  warrior: { name: '战士', hp: 120, mp: 20, atk: 14, def: 8 },
+  mage:    { name: '法师', hp: 80,  mp: 80, atk: 20, def: 4 },
+  taoist:  { name: '道士', hp: 100, mp: 50, atk: 15, def: 6 }
+};
 
-// 游戏首页（挂在 store 路由之前，覆盖原商城首页）
+// 当前登录玩家（由 session.playerId 指定）
+function currentPlayer(req) {
+  if (!req.session || !req.session.playerId) return null;
+  return db.findOne('players', { id: req.session.playerId }) || null;
+}
+
+// 对外输出玩家状态，绝不返回密码哈希。
+function publicPlayer(player) {
+  if (!player) return null;
+  return {
+    id: player.id,
+    username: player.username,
+    characterClass: player.character_class,
+    level: Number(player.level) || 1,
+    exp: Number(player.exp) || 0,
+    hp: Number(player.hp) || 100,
+    maxHp: Number(player.max_hp) || 100,
+    mp: Number(player.mp) || 30,
+    maxMp: Number(player.max_mp) || 30,
+    atk: Number(player.atk) || 12,
+    def: Number(player.def) || 6,
+    gold: Number(player.gold) || 0,
+    coins: Number(player.coins) || 0,
+    totalRecharged: Number(player.total_recharged) || 0,
+    equipment: (() => { try { return JSON.parse(player.equipment || '{}'); } catch { return {}; } })(),
+    x: Number(player.x) || 0,
+    y: Number(player.y) || 0,
+    monsterId: player.monster_id || 'skull',
+    monsterHp: Number(player.monster_hp) || 60
+  };
+}
+
+// 游戏首页
 router.get('/', (req, res) => {
   const locale = req.locale || i18n.DEFAULT_LOCALE;
   const currentPath = String(req.originalUrl || '/').split('?')[0];
   const baseUrl = i18n.getBaseUrl(req);
   const links = i18n.localeLinks(baseUrl, currentPath, locale);
   const gameLangLinks = links.map(link => {
-    // 词条 key 用 zh，URL locale 用 zh-CN，需要映射。
     const key = link.locale === 'zh-CN' ? 'zh' : link.locale;
-    // 切换器用相对路径，避免绝对 URL 与当前域名/端口不一致。
     const href = i18n.pathForLocale(link.locale, '/');
     return '<a class="lang-link' + (link.active ? ' active' : '') + '" href="' + href + '"' +
       (link.active ? ' aria-current="page"' : '') + '>' + escapeHtml(i18n.t(locale, 'game.lang.' + key)) + '</a>';
@@ -44,7 +84,8 @@ router.get('/', (req, res) => {
     rechargeConfig: {
       minAmount: MIN_RECHARGE_CENTS / 100,
       coinsPerDollar: COINS_PER_DOLLAR,
-      quickAmounts: QUICK_AMOUNTS
+      quickAmounts: QUICK_AMOUNTS,
+      classes: CLASSES
     },
     gameLangLinks,
     baseUrl,
@@ -52,8 +93,103 @@ router.get('/', (req, res) => {
   });
 });
 
-// 充值：自定义金额，最低 5 美元、无业务上限；金额与元宝换算由服务端校验。
+// ---------- 玩家账号 ----------
+router.post('/game/register', (req, res) => {
+  const username = String(req.body.username || '').trim();
+  const password = String(req.body.password || '');
+  const characterClass = String(req.body.characterClass || 'warrior');
+  if (!/^[A-Za-z0-9_\u4e00-\u9fa5]{2,24}$/.test(username)) {
+    return res.status(400).json({ success: false, error: '玩家名需为 2-24 位字母、数字、下划线或中文。' });
+  }
+  if (password.length < 6 || password.length > 128) {
+    return res.status(400).json({ success: false, error: '密码长度需为 6-128 位。' });
+  }
+  const cls = CLASSES[characterClass] ? characterClass : 'warrior';
+  if (db.findOne('players', { username })) {
+    return res.status(409).json({ success: false, error: '该玩家名已存在，请更换或直接登录。' });
+  }
+
+  const stats = CLASSES[cls];
+  const created = db.insert('players', {
+    username,
+    password_hash: bcrypt.hashSync(password, 10),
+    character_class: cls,
+    level: 1, exp: 0,
+    hp: stats.hp, max_hp: stats.hp,
+    mp: stats.mp, max_mp: stats.mp,
+    atk: stats.atk, def: stats.def,
+    gold: 0, coins: 0, total_recharged: 0,
+    equipment: JSON.stringify({ weapon: 0, armor: 0, helmet: 0 }),
+    x: 0, y: 0,
+    monster_id: 'skull', monster_hp: 60
+  });
+  const player = db.findOne('players', { id: created.lastInsertRowid });
+  req.session.playerId = player.id;
+  return res.json({ success: true, player: publicPlayer(player) });
+});
+
+router.post('/game/login', (req, res) => {
+  const username = String(req.body.username || '').trim();
+  const password = String(req.body.password || '');
+  const player = db.findOne('players', { username });
+  if (!player || !bcrypt.compareSync(password, player.password_hash)) {
+    return res.status(401).json({ success: false, error: '玩家名或密码错误。' });
+  }
+  req.session.playerId = player.id;
+  return res.json({ success: true, player: publicPlayer(player) });
+});
+
+router.post('/game/logout', (req, res) => {
+  if (req.session) req.session.playerId = null;
+  return res.json({ success: true });
+});
+
+router.get('/game/me', (req, res) => {
+  const player = currentPlayer(req);
+  res.set('Cache-Control', 'no-store');
+  return res.json({ success: true, player: publicPlayer(player) });
+});
+
+// 保存单机进度。注意：元宝 coins 与累计充值只由服务端充值接口写入，
+// 客户端上传的 coins 一律忽略，防止篡改余额。
+router.post('/game/save', (req, res) => {
+  const player = currentPlayer(req);
+  if (!player) return res.status(401).json({ success: false, error: '请先登录。' });
+  const body = req.body || {};
+  const clamp = (value, min, max, fallback) => {
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.floor(n))) : fallback;
+  };
+  const equipment = {};
+  const incoming = body.equipment && typeof body.equipment === 'object' ? body.equipment : {};
+  ['weapon', 'armor', 'helmet'].forEach(key => {
+    equipment[key] = clamp(incoming[key], 0, 50, Number((() => { try { return JSON.parse(player.equipment || '{}')[key] || 0; } catch { return 0; } })()));
+  });
+  db.update('players', player.id, {
+    level: clamp(body.level, 1, 999, player.level),
+    exp: clamp(body.exp, 0, 1e12, player.exp),
+    hp: clamp(body.hp, 0, 100000, player.hp),
+    mp: clamp(body.mp, 0, 100000, player.mp),
+    max_hp: clamp(body.maxHp, 1, 100000, player.max_hp),
+    max_mp: clamp(body.maxMp, 1, 100000, player.max_mp),
+    atk: clamp(body.atk, 1, 100000, player.atk),
+    def: clamp(body.def, 0, 100000, player.def),
+    gold: clamp(body.gold, 0, 1e12, player.gold),
+    x: clamp(body.x, -10000, 10000, player.x),
+    y: clamp(body.y, -10000, 10000, player.y),
+    monster_id: String(body.monsterId || player.monster_id || 'skull').slice(0, 40),
+    monster_hp: clamp(body.monsterHp, 0, 100000, player.monster_hp),
+    equipment: JSON.stringify(equipment)
+  });
+  return res.json({ success: true, player: publicPlayer(db.findOne('players', { id: player.id })) });
+});
+
+// ---------- 充值 ----------
 router.post('/game/recharge', (req, res) => {
+  // 充值必须绑定登录玩家，未登录不能到账，避免余额无法归属。
+  const player = currentPlayer(req);
+  if (!player) return res.status(401).json({ success: false, error: '请先登录后再充值。' });
+
   const body = req.body || {};
   const amountCents = parseAmountToCents(body.amount);
   if (amountCents === null) {
@@ -71,7 +207,6 @@ router.post('/game/recharge', (req, res) => {
     return res.status(400).json({ success: false, error: '充值请求标识无效。' });
   }
 
-  // 幂等：同一 requestId 重复提交只返回第一张订单，避免双击产生重复充值。
   const existing = db.findOne('orders', { recharge_request_id: requestId });
   if (existing) {
     return res.json({
@@ -81,11 +216,12 @@ router.post('/game/recharge', (req, res) => {
       packageName: '自定义充值',
       coins: Number(existing.recharge_coins) || 0,
       total: Number(existing.total) || 0,
-      status: existing.payment_status
+      status: existing.payment_status,
+      balance: Number((currentPlayer(req) || {}).coins) || 0
     });
   }
 
-  const playerName = String(body.playerName || '').trim().slice(0, 60) || '无名战士';
+  const playerName = player.username;
   const coins = coinsForCents(amountCents);
   const amount = amountCents / 100;
   const now = new Date();
@@ -97,18 +233,10 @@ router.post('/game/recharge', (req, res) => {
     customer_id: null,
     customer_email: '',
     customer_name: playerName,
-    shipping_address: '',
-    shipping_city: '',
-    shipping_state: '',
-    shipping_zip: '',
-    shipping_country: '',
-    shipping_method: '',
-    shipping_cost: 0,
-    subtotal: amount,
-    tax: 0,
-    total: amount,
-    status: 'completed',
-    payment_status: 'paid',
+    shipping_address: '', shipping_city: '', shipping_state: '',
+    shipping_zip: '', shipping_country: '', shipping_method: '', shipping_cost: 0,
+    subtotal: amount, tax: 0, total: amount,
+    status: 'completed', payment_status: 'paid',
     payment_method: PAY_METHOD_NAMES.card,
     payment_account_id: null,
     notes: '传奇单机版游戏内模拟充值，无真实资金划转。',
@@ -120,7 +248,8 @@ router.post('/game/recharge', (req, res) => {
     recharge_package_name: '自定义充值',
     recharge_coins: coins,
     recharge_pay_method: 'card',
-    recharge_player_name: playerName
+    recharge_player_name: playerName,
+    recharge_player_id: player.id
   });
 
   db.insert('order_items', {
@@ -128,28 +257,31 @@ router.post('/game/recharge', (req, res) => {
     product_id: null,
     product_name: '自定义充值（' + coins + ' 元宝）',
     product_image: '',
-    price: amount,
-    quantity: 1,
-    total: amount
+    price: amount, quantity: 1, total: amount
   });
 
-  // 游戏后台通过订单轮询即可看到新订单，无需额外推送。
+  // 到账：更新玩家元宝与累计充值金额。
+  db.update('players', player.id, {
+    coins: (Number(player.coins) || 0) + coins,
+    total_recharged: (Number(player.total_recharged) || 0) + amount
+  });
+  const updated = db.findOne('players', { id: player.id });
+
   return res.json({
-    success: true,
-    duplicate: false,
-    orderNumber,
-    packageName: '自定义充值',
-    coins,
-    total: amount,
-    status: 'paid'
+    success: true, duplicate: false,
+    orderNumber, packageName: '自定义充值',
+    coins, total: amount, status: 'paid',
+    balance: Number(updated.coins) || 0,
+    totalRecharged: Number(updated.total_recharged) || 0
   });
 });
 
-// 游戏内“我的充值记录”。按玩家名精确匹配，且只返回模拟充值订单。
+// 当前登录玩家的充值记录（按玩家ID，而非可伪造的名字）
 router.get('/game/orders', (req, res) => {
-  const player = String(req.query.player || '').trim().slice(0, 60);
+  const player = currentPlayer(req);
+  if (!player) return res.status(401).json({ success: false, error: '请先登录。' });
   const orders = db.findAll('orders', { where: { order_type: 'recharge' } })
-    .filter(order => player && String(order.recharge_player_name || order.customer_name || '') === player)
+    .filter(order => Number(order.recharge_player_id) === Number(player.id))
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
     .slice(0, 20)
     .map(order => ({
@@ -161,7 +293,7 @@ router.get('/game/orders', (req, res) => {
       status: order.payment_status
     }));
   res.set('Cache-Control', 'no-store');
-  return res.json({ orders });
+  return res.json({ success: true, orders });
 });
 
 module.exports = router;

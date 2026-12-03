@@ -1,15 +1,12 @@
 /* ============================================================
-   传奇单机版 · 游戏逻辑（多语言）
-   单机进度保存在 localStorage；充值订单由服务端落库。
+   传奇单机版 · 像素地图 + 玩家账号 + 三职业 + 模拟充值
    ============================================================ */
 (function () {
   'use strict';
 
-  var SAVE_KEY = 'mir-web-save-v1';
-  var CONFIG = window.GAME_CONFIG || { minAmount: 5, coinsPerDollar: 10, quickAmounts: [5, 10, 50, 100, 500] };
+  var CONFIG = window.GAME_CONFIG || { minAmount: 5, coinsPerDollar: 10, quickAmounts: [5, 10, 50, 100, 500], classes: {} };
   var DICT = window.I18N || {};
 
-  // 从服务端注入的字典取文案，支持 {var} 占位符替换。
   function gt(key, vars) {
     var text = DICT[key];
     if (text === undefined || text === null) text = key;
@@ -23,68 +20,54 @@
   }
 
   var MONSTERS = [
-    { id: 'skull',  nameKey: 'game.monsters.skull',  sceneKey: 'game.scenes.forest', emoji: '💀', level: 1,  hp: 60,   atk: 8,  def: 2,  exp: 20,  gold: 15 },
-    { id: 'orc',    nameKey: 'game.monsters.orc',    sceneKey: 'game.scenes.temple', emoji: '👹', level: 3,  hp: 140,  atk: 15, def: 5,  exp: 50,  gold: 40 },
-    { id: 'zuma',   nameKey: 'game.monsters.zuma',   sceneKey: 'game.scenes.zuma',   emoji: '🗿', level: 6,  hp: 260,  atk: 25, def: 10, exp: 110, gold: 90 },
-    { id: 'demon',  nameKey: 'game.monsters.demon',  sceneKey: 'game.scenes.canyon', emoji: '👿', level: 10, hp: 520,  atk: 42, def: 18, exp: 260, gold: 220 },
-    { id: 'dragon', nameKey: 'game.monsters.dragon', sceneKey: 'game.scenes.dragon', emoji: '🐉', level: 15, hp: 1000, atk: 70, def: 30, exp: 600, gold: 500 }
+    { id: 'skull',  nameKey: 'game.monsters.skull',  sceneKey: 'game.scenes.forest', emoji: '💀', level: 1,  hp: 60,   atk: 8,  def: 2,  exp: 20,  gold: 15, color: '#b8c0cc' },
+    { id: 'orc',    nameKey: 'game.monsters.orc',    sceneKey: 'game.scenes.temple', emoji: '👹', level: 3,  hp: 140,  atk: 15, def: 5,  exp: 50,  gold: 40, color: '#7bc47f' },
+    { id: 'zuma',   nameKey: 'game.monsters.zuma',   sceneKey: 'game.scenes.zuma',   emoji: '🗿', level: 6,  hp: 260,  atk: 25, def: 10, exp: 110, gold: 90, color: '#d0a24a' },
+    { id: 'demon',  nameKey: 'game.monsters.demon',  sceneKey: 'game.scenes.canyon', emoji: '👿', level: 10, hp: 520,  atk: 42, def: 18, exp: 260, gold: 220, color: '#d9483b' },
+    { id: 'dragon', nameKey: 'game.monsters.dragon', sceneKey: 'game.scenes.dragon', emoji: '🐉', level: 15, hp: 1000, atk: 70, def: 30, exp: 600, gold: 500, color: '#9b6fd4' }
   ];
 
-  var EQUIPMENT = [
+  var SPAWNS = [
+    { monster: 'skull',  x: 120, y: 90 },
+    { monster: 'skull',  x: 480, y: 300 },
+    { monster: 'orc',    x: 300, y: 130 },
+    { monster: 'zuma',   x: 520, y: 110 },
+    { monster: 'demon',  x: 180, y: 330 },
+    { monster: 'dragon', x: 560, y: 220 }
+  ];
+
+  var EQUIPMENT_DEFS = [
     { id: 'weapon', nameKey: 'game.equip.weapon', icon: '⚔', baseCost: 100, stat: 'atk', per: 3, labelKey: 'game.equip.atk' },
     { id: 'armor',  nameKey: 'game.equip.armor',  icon: '🛡', baseCost: 100, stat: 'def', per: 2, labelKey: 'game.equip.def' },
     { id: 'helmet', nameKey: 'game.equip.helmet', icon: '🪖', baseCost: 80,  stat: 'hp',  per: 20, labelKey: 'game.equip.hp' }
   ];
 
-  function defaultState() {
-    return {
-      name: gt('game.char.nameless'), level: 1, exp: 0, hp: 100, maxHp: 100, mp: 30, maxMp: 30,
-      atk: 12, def: 6, gold: 0, coins: 0,
-      equipment: { weapon: 0, armor: 0, helmet: 0 },
-      monsterId: 'skull', monsterHp: MONSTERS[0].hp,
-      auto: false
-    };
-  }
+  var CLASS_INFO = {
+    warrior: { emoji: '🛡', color: '#e05a4a' },
+    mage:    { emoji: '✨', color: '#5b9fe0' },
+    taoist:  { emoji: '🌿', color: '#57c08a' }
+  };
 
-  var state = loadState();
+  var player = null;
+  var selectedClass = 'warrior';
   var autoTimer = null;
   var selectedMethod = 'card';
   var paying = false;
-  var lastRequestId = null;
+  var battleActive = false;
+  var saveTimer = null;
 
-  function loadState() {
-    try {
-      var raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return defaultState();
-      var saved = JSON.parse(raw);
-      var base = defaultState();
-      var next = Object.assign(base, saved);
-      next.equipment = Object.assign(base.equipment, saved.equipment || {});
-      next.auto = false;
-      var monster = findMonster(next.monsterId) || MONSTERS[0];
-      next.monsterId = monster.id;
-      next.monsterHp = Math.min(Math.max(1, Number(next.monsterHp) || monster.hp), monster.hp);
-      return next;
-    } catch (e) {
-      return defaultState();
-    }
-  }
+  var MAP_W = 640, MAP_H = 420, TILE = 28;
+  var canvas, ctx;
 
-  function saveState() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* storage disabled */ }
-  }
+  function el(id) { return document.getElementById(id); }
 
   function findMonster(id) {
     for (var i = 0; i < MONSTERS.length; i++) if (MONSTERS[i].id === id) return MONSTERS[i];
-    return null;
+    return MONSTERS[0];
   }
-
-  function currentMonster() { return findMonster(state.monsterId) || MONSTERS[0]; }
-  function monsterName(monster) { return gt(monster.nameKey); }
-  function monsterScene(monster) { return gt(monster.sceneKey); }
-  function expNeeded() { return 100 * Math.pow(state.level, 1.35); }
-
-  function el(id) { return document.getElementById(id); }
+  function monsterName(m) { return gt(m.nameKey); }
+  function monsterScene(m) { return gt(m.sceneKey); }
+  function expNeeded() { return player ? 100 * Math.pow(player.level, 1.35) : 100; }
 
   function toast(message, kind) {
     var wrap = el('toast-wrap');
@@ -106,6 +89,260 @@
     while (box.children.length > 80) box.removeChild(box.lastChild);
   }
 
+  function loginMsg(text, kind) {
+    var node = el('login-msg');
+    if (!node) return;
+    node.textContent = text || '';
+    node.className = 'login-msg ' + (kind || '');
+  }
+
+  function escapeHtml(value) {
+    return String(value === undefined || value === null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function api(path, body) {
+    var options = { credentials: 'same-origin', headers: { Accept: 'application/json' } };
+    if (body !== undefined) {
+      options.method = 'POST';
+      options.headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(body);
+    }
+    return fetch(path, options).then(function (res) {
+      return res.json().then(function (data) { return { status: res.status, data: data }; });
+    });
+  }
+
+  /* ---------- 账号 ---------- */
+  function renderClassCards() {
+    var host = el('class-grid');
+    if (!host) return;
+    var ids = ['warrior', 'mage', 'taoist'];
+    host.innerHTML = ids.map(function (id) {
+      var info = CLASS_INFO[id];
+      return '<div class="class-card' + (id === selectedClass ? ' active' : '') + '" data-class="' + id + '">' +
+        '<span class="cls-emoji">' + info.emoji + '</span>' +
+        '<b>' + escapeHtml(gt('game.classes.' + id)) + '</b>' +
+        '<small>' + escapeHtml(gt('game.classes.' + id + 'Desc')) + '</small></div>';
+    }).join('');
+  }
+
+  function showGame() {
+    el('login-wrap').style.display = 'none';
+    el('game-layout').style.display = 'grid';
+    el('btn-logout').style.display = 'inline-block';
+    el('btn-open-recharge').style.display = 'inline-block';
+    render();
+    loadOrders();
+    startAutoSave();
+    drawMap();
+  }
+
+  function showLogin() {
+    el('login-wrap').style.display = 'flex';
+    el('game-layout').style.display = 'none';
+    el('btn-logout').style.display = 'none';
+    el('btn-open-recharge').style.display = 'none';
+    stopAuto();
+    stopAutoSave();
+  }
+
+  function applyPlayer(data) {
+    player = data;
+    if (!player) return;
+    showGame();
+    log(gt('game.account.welcome', { name: player.username }), 'good');
+  }
+
+  function doLogin() {
+    var username = el('login-username').value.trim();
+    var password = el('login-password').value;
+    if (!username || !password) { loginMsg(gt('game.account.errLogin'), 'bad'); return; }
+    api('/game/login', { username: username, password: password })
+      .then(function (r) {
+        if (!r.data.success) throw new Error(r.data.error || gt('game.account.errLogin'));
+        applyPlayer(r.data.player);
+      })
+      .catch(function (e) { loginMsg(e.message, 'bad'); });
+  }
+
+  function doRegister() {
+    var username = el('reg-username').value.trim();
+    var password = el('reg-password').value;
+    var password2 = el('reg-password2').value;
+    if (password !== password2) { loginMsg(gt('game.account.errMismatch'), 'bad'); return; }
+    api('/game/register', { username: username, password: password, characterClass: selectedClass })
+      .then(function (r) {
+        if (!r.data.success) throw new Error(r.data.error || gt('game.account.errRegister'));
+        applyPlayer(r.data.player);
+      })
+      .catch(function (e) { loginMsg(e.message, 'bad'); });
+  }
+
+  function doLogout() {
+    api('/game/logout', {}).then(function () {
+      player = null;
+      showLogin();
+      loginMsg('');
+    });
+  }
+
+  /* ---------- 进度保存 ---------- */
+  function saveProgress(silent) {
+    if (!player) return;
+    api('/game/save', {
+      level: player.level, exp: player.exp, hp: player.hp, mp: player.mp,
+      maxHp: player.maxHp, maxMp: player.maxMp, atk: player.atk, def: player.def,
+      gold: player.gold, x: player.x, y: player.y,
+      monsterId: player.monsterId, monsterHp: player.monsterHp,
+      equipment: player.equipment
+    }).then(function (r) {
+      if (!silent && r.data.success) toast(gt('game.account.saved'), 'good');
+    });
+  }
+  function startAutoSave() {
+    stopAutoSave();
+    saveTimer = setInterval(function () { if (player && !document.hidden) saveProgress(true); }, 5000);
+  }
+  function stopAutoSave() { if (saveTimer) clearInterval(saveTimer); saveTimer = null; }
+
+  /* ---------- 像素地图 ---------- */
+  function initCanvas() {
+    canvas = el('game-canvas');
+    if (!canvas) return;
+    ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    drawMap();
+  }
+
+  function drawPixelSprite(x, y, palette, size) {
+    var s = size || 3;
+    var rows = [
+      '..HHHH..', '.HHHHHH.', '.HSSSSH.', '..SSSS..', '.BBBBBB.',
+      'WBBBBBBW', '.BBBBBB.', '..BBBB..', '..L..L..', '..L..L..'
+    ];
+    for (var r = 0; r < rows.length; r++) {
+      for (var c = 0; c < rows[r].length; c++) {
+        var ch = rows[r][c];
+        if (ch === '.') continue;
+        var color = ch === 'H' ? palette.skin : ch === 'S' ? palette.hair : ch === 'B' ? palette.body : ch === 'W' ? palette.weapon : palette.boots;
+        ctx.fillStyle = color;
+        ctx.fillRect(x + c * s, y + r * s, s, s);
+      }
+    }
+  }
+
+  function drawMap() {
+    if (!ctx || !player) return;
+    var W = canvas.width, H = canvas.height;
+    ctx.fillStyle = '#1d2b23'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#243a2c';
+    for (var gy = 0; gy < H; gy += TILE) {
+      for (var gx = 0; gx < W; gx += TILE) {
+        if ((gx / TILE + gy / TILE) % 2 === 0) ctx.fillRect(gx, gy, TILE, TILE);
+      }
+    }
+    ctx.fillStyle = '#3a352a';
+    ctx.fillRect(0, 180, W, 60);
+    ctx.fillRect(300, 0, 44, H);
+    var trees = [[40,40],[90,250],[240,60],[400,350],[600,60],[30,360],[580,300]];
+    trees.forEach(function (t) {
+      ctx.fillStyle = '#3b2a1c'; ctx.fillRect(t[0], t[1] + 18, 8, 14);
+      ctx.fillStyle = '#2e6b3e'; ctx.fillRect(t[0] - 6, t[1], 20, 20);
+      ctx.fillStyle = '#3f8a4e'; ctx.fillRect(t[0] - 2, t[1] - 6, 12, 10);
+    });
+    ctx.fillStyle = '#e8c86a'; ctx.fillRect(330, 86, 18, 26);
+    ctx.fillStyle = '#fff'; ctx.font = '10px sans-serif'; ctx.fillText(gt('game.map.npc'), 322, 80);
+
+    SPAWNS.forEach(function (spawn) {
+      var m = findMonster(spawn.monster);
+      ctx.fillStyle = m.color;
+      ctx.fillRect(spawn.x, spawn.y, 14, 14);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(spawn.x + 3, spawn.y + 4, 3, 3);
+      ctx.fillRect(spawn.x + 9, spawn.y + 4, 3, 3);
+    });
+
+    var info = CLASS_INFO[player.characterClass] || CLASS_INFO.warrior;
+    var px = Math.max(0, Math.min(W - 32, player.x));
+    var py = Math.max(0, Math.min(H - 40, player.y));
+    drawPixelSprite(px, py, { skin: '#e0b48c', hair: '#2a2118', body: info.color, weapon: '#cfd3da', boots: '#3a2a1c' }, 4);
+    ctx.fillStyle = '#fff'; ctx.font = '10px sans-serif';
+    ctx.fillText(player.username, px - 4, py - 6);
+  }
+
+  function move(dx, dy) {
+    if (!player || battleActive) return;
+    player.x = Math.max(0, Math.min(MAP_W - 32, player.x + dx));
+    player.y = Math.max(0, Math.min(MAP_H - 40, player.y + dy));
+    drawMap();
+    for (var i = 0; i < SPAWNS.length; i++) {
+      var s = SPAWNS[i];
+      if (Math.abs(s.x - player.x) < 22 && Math.abs(s.y - player.y) < 22) { enterBattle(s.monster); break; }
+    }
+  }
+
+  function startMovement() {
+    document.addEventListener('keydown', function (e) {
+      if (!player) return;
+      var tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      var map = { ArrowUp: [0,-6], w: [0,-6], W: [0,-6], ArrowDown: [0,6], s: [0,6], S: [0,6], ArrowLeft: [-6,0], a: [-6,0], A: [-6,0], ArrowRight: [6,0], d: [6,0], D: [6,0] };
+      var step = map[e.key];
+      if (step) { e.preventDefault(); move(step[0], step[1]); }
+    });
+    var dpad = el('dpad');
+    if (dpad) {
+      var dirs = { up: [0,-12], down: [0,12], left: [-12,0], right: [12,0] };
+      dpad.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-dir]');
+        if (!btn) return;
+        var d = dirs[btn.getAttribute('data-dir')];
+        if (d) move(d[0], d[1]);
+      });
+    }
+    if (canvas) {
+      canvas.addEventListener('click', function (e) {
+        if (!player || battleActive) return;
+        var rect = canvas.getBoundingClientRect();
+        var tx = (e.clientX - rect.left) / rect.width * canvas.width;
+        var ty = (e.clientY - rect.top) / rect.height * canvas.height;
+        var dx = tx - player.x, dy = ty - player.y;
+        var len = Math.sqrt(dx * dx + dy * dy) || 1;
+        move(Math.round(dx / len * 12), Math.round(dy / len * 12));
+      });
+    }
+  }
+
+  /* ---------- 战斗 ---------- */
+  function enterBattle(monsterId) {
+    battleActive = true;
+    player.monsterId = monsterId;
+    player.monsterHp = findMonster(monsterId).hp;
+    el('battle-panel').style.display = 'block';
+    log(gt('game.log.arrive', { scene: monsterScene(findMonster(monsterId)), monster: monsterName(findMonster(monsterId)) }));
+    renderBattle();
+  }
+
+  function leaveBattle() {
+    stopAuto();
+    battleActive = false;
+    el('battle-panel').style.display = 'none';
+    drawMap();
+  }
+
+  function renderBattle() {
+    if (!battleActive) return;
+    var m = findMonster(player.monsterId);
+    el('battle-scene').textContent = monsterScene(m);
+    el('monster-emoji').textContent = m.emoji;
+    el('monster-name').textContent = monsterName(m);
+    el('monster-lv').textContent = 'Lv.' + m.level + ' · ' + gt('game.char.atk') + ' ' + m.atk + ' · ' + gt('game.char.def') + ' ' + m.def;
+    el('monster-hp-text').textContent = Math.max(0, player.monsterHp) + ' / ' + m.hp;
+    el('bar-monster-hp').style.width = Math.max(0, Math.min(100, player.monsterHp / m.hp * 100)) + '%';
+  }
+
   function floatDamage(text, cls) {
     var hero = el('battle-hero');
     if (!hero) return;
@@ -118,177 +355,155 @@
     setTimeout(function () { if (node.parentNode) node.parentNode.removeChild(node); }, 820);
   }
 
-  function render() {
-    el('top-name').textContent = state.name;
-    el('top-level').textContent = state.level;
-    el('top-gold').textContent = state.gold;
-    el('top-coins').textContent = state.coins;
-    el('char-name').textContent = state.name;
-    el('stat-hp-text').textContent = Math.max(0, state.hp) + ' / ' + state.maxHp;
-    el('bar-hp').style.width = Math.max(0, Math.min(100, state.hp / state.maxHp * 100)) + '%';
-    el('stat-mp-text').textContent = state.mp + ' / ' + state.maxMp;
-    el('bar-mp').style.width = Math.max(0, Math.min(100, state.mp / state.maxMp * 100)) + '%';
-    var need = Math.round(expNeeded());
-    el('stat-exp-text').textContent = Math.round(state.exp) + ' / ' + need;
-    el('bar-exp').style.width = Math.max(0, Math.min(100, state.exp / need * 100)) + '%';
-    el('stat-atk').textContent = state.atk;
-    el('stat-def').textContent = state.def;
-    el('stat-gold').textContent = state.gold;
-    el('stat-coins').textContent = state.coins;
-
-    var monster = currentMonster();
-    el('scene-name').textContent = monsterScene(monster);
-    el('monster-emoji').textContent = monster.emoji;
-    el('monster-name').textContent = monsterName(monster);
-    el('monster-lv').textContent = 'Lv.' + monster.level + ' · ' + gt('game.char.atk') + ' ' + monster.atk + ' · ' + gt('game.char.def') + ' ' + monster.def;
-    el('monster-hp-text').textContent = Math.max(0, state.monsterHp) + ' / ' + monster.hp;
-    el('bar-monster-hp').style.width = Math.max(0, Math.min(100, state.monsterHp / monster.hp * 100)) + '%';
-
-    el('monster-grid').innerHTML = MONSTERS.map(function (m) {
-      return '<div class="monster-card' + (m.id === state.monsterId ? ' active' : '') + '" data-monster="' + m.id + '">' +
-        '<span class="m-emoji">' + m.emoji + '</span><b>' + escapeHtml(monsterName(m)) + '</b>' +
-        '<span style="color:var(--muted);">Lv.' + m.level + '</span></div>';
-    }).join('');
-
-    el('equip-list').innerHTML = EQUIPMENT.map(function (item) {
-      var lv = state.equipment[item.id] || 0;
-      var cost = upgradeCost(item);
-      return '<div class="equip-item"><span>' + item.icon + ' ' + escapeHtml(gt(item.nameKey)) + ' +' + lv +
-        ' <span style="color:var(--muted);">(' + escapeHtml(gt(item.labelKey)) + '+' + (lv * item.per) + ')</span></span>' +
-        '<button class="btn" data-equip="' + item.id + '"' + (state.gold < cost ? ' disabled' : '') + '>' + cost + ' ' + escapeHtml(gt('game.equip.gold')) + '</button></div>';
-    }).join('');
-
-    el('btn-auto').textContent = state.auto ? gt('game.btn.autoStop') : gt('game.btn.auto');
-    saveState();
-  }
-
-  function upgradeCost(item) {
-    var lv = state.equipment[item.id] || 0;
-    return item.baseCost * (lv + 1);
-  }
-
-  function selectMonster(id) {
-    var monster = findMonster(id);
-    if (!monster) return;
-    state.monsterId = monster.id;
-    state.monsterHp = monster.hp;
-    log(gt('game.log.arrive', { scene: monsterScene(monster), monster: monsterName(monster) }));
-    render();
-  }
-
   function dealDamage(multiplier) {
-    var monster = currentMonster();
+    var m = findMonster(player.monsterId);
     var crit = Math.random() < 0.15;
-    var raw = Math.max(1, Math.round(state.atk * multiplier - monster.def * 0.6 + Math.random() * 6));
+    var raw = Math.max(1, Math.round(player.atk * multiplier - m.def * 0.6 + Math.random() * 6));
     var damage = crit ? raw * 2 : raw;
-    state.monsterHp -= damage;
+    player.monsterHp -= damage;
     floatDamage('-' + damage + (crit ? ' ' + gt('game.log.crit') : ''), crit ? 'crit' : '');
-    log(gt('game.log.hit', { monster: monsterName(monster), damage: damage }), crit ? 'gold' : '');
-
-    if (state.monsterHp <= 0) {
-      state.monsterHp = monster.hp;
-      state.gold += monster.gold;
-      state.exp += monster.exp;
-      log(gt('game.log.kill', { monster: monsterName(monster), exp: monster.exp, gold: monster.gold }), 'good');
-      toast(gt('game.toast.kill', { monster: monsterName(monster), gold: monster.gold }));
+    log(gt('game.log.hit', { monster: monsterName(m), damage: damage }), crit ? 'gold' : '');
+    if (player.monsterHp <= 0) {
+      player.monsterHp = m.hp;
+      player.gold += m.gold;
+      player.exp += m.exp;
+      log(gt('game.log.kill', { monster: monsterName(m), exp: m.exp, gold: m.gold }), 'good');
+      toast(gt('game.toast.kill', { monster: monsterName(m), gold: m.gold }));
       checkLevelUp();
+      leaveBattle();
+      saveProgress(true);
     }
     render();
   }
 
   function checkLevelUp() {
     var need = expNeeded();
-    while (state.exp >= need) {
-      state.exp -= need;
-      state.level += 1;
-      state.maxHp += 20;
-      state.maxMp += 8;
-      state.atk += 3;
-      state.def += 2;
-      state.hp = state.maxHp;
-      state.mp = state.maxMp;
-      log(gt('game.log.levelUp', { level: state.level }), 'gold');
-      toast(gt('game.toast.levelUp', { level: state.level }), 'good');
+    while (player.exp >= need) {
+      player.exp -= need;
+      player.level += 1;
+      player.maxHp += 20; player.maxMp += 8; player.atk += 3; player.def += 2;
+      player.hp = player.maxHp; player.mp = player.maxMp;
+      log(gt('game.log.levelUp', { level: player.level }), 'gold');
+      toast(gt('game.toast.levelUp', { level: player.level }), 'good');
       need = expNeeded();
     }
   }
 
   function attack() {
-    if (state.hp <= 0) { log(gt('game.log.down'), 'bad'); return; }
+    if (!battleActive) return;
+    if (player.hp <= 0) { log(gt('game.log.down'), 'bad'); return; }
     dealDamage(1);
     counterAttack();
   }
 
   function counterAttack() {
-    var monster = currentMonster();
-    if (state.monsterHp <= 0) return;
-    var damage = Math.max(1, Math.round(monster.atk - state.def * 0.5 + Math.random() * 4));
-    state.hp -= damage;
+    if (!battleActive || player.monsterHp <= 0) return;
+    var m = findMonster(player.monsterId);
+    var damage = Math.max(1, Math.round(m.atk - player.def * 0.5 + Math.random() * 4));
+    player.hp -= damage;
     floatDamage('-' + damage, '');
-    log(gt('game.log.counter', { monster: monsterName(monster), damage: damage }), 'bad');
-    if (state.hp <= 0) {
-      state.hp = 0;
-      var lost = Math.floor(state.gold * 0.2);
-      state.gold -= lost;
-      state.hp = state.maxHp;
-      state.mp = state.maxMp;
-      state.monsterHp = monster.hp;
+    log(gt('game.log.counter', { monster: monsterName(m), damage: damage }), 'bad');
+    if (player.hp <= 0) {
+      player.hp = 0;
+      var lost = Math.floor(player.gold * 0.2);
+      player.gold -= lost;
+      player.hp = player.maxHp; player.mp = player.maxMp;
       log(gt('game.log.revive', { gold: lost }), 'bad');
       toast(gt('game.toast.revive'), 'bad');
       stopAuto();
+      saveProgress(true);
     }
     render();
   }
 
   function useSkill() {
-    if (state.mp < 10) { toast(gt('game.toast.noGold'), 'bad'); return; }
-    state.mp -= 10;
+    if (!battleActive) return;
+    if (player.mp < 10) { toast(gt('game.toast.noGold'), 'bad'); return; }
+    player.mp -= 10;
     dealDamage(2.2);
     counterAttack();
   }
 
   function heal() {
-    if (state.gold < 20) { toast(gt('game.toast.noGold'), 'bad'); return; }
-    if (state.hp >= state.maxHp) { toast(gt('game.toast.fullHp')); return; }
-    state.gold -= 20;
-    var amount = Math.min(40, state.maxHp - state.hp);
-    state.hp += amount;
-    floatDamage('+' + amount, 'heal');
-    log(gt('game.log.heal', { amount: amount }), 'good');
+    if (!player) return;
+    if (player.gold < 20) { toast(gt('game.toast.noGold'), 'bad'); return; }
+    if (player.hp >= player.maxHp) { toast(gt('game.toast.fullHp')); return; }
+    player.gold -= 20;
+    var amount = Math.min(40, player.maxHp - player.hp);
+    player.hp += amount;
+    toast('+' + amount, 'good');
     render();
   }
 
   function upgrade(id) {
-    var item = null;
-    for (var i = 0; i < EQUIPMENT.length; i++) if (EQUIPMENT[i].id === id) item = EQUIPMENT[i];
-    if (!item) return;
-    var cost = upgradeCost(item);
-    if (state.gold < cost) { toast(gt('game.toast.noGold'), 'bad'); return; }
-    state.gold -= cost;
-    state.equipment[id] = (state.equipment[id] || 0) + 1;
-    if (item.stat === 'atk') state.atk += item.per;
-    else if (item.stat === 'def') state.def += item.per;
-    else { state.maxHp += item.per; state.hp += item.per; }
-    toast(gt('game.toast.upgrade', { item: gt(item.nameKey) }));
-    log(gt('game.log.upgrade', { item: gt(item.nameKey), level: state.equipment[id] }), 'good');
+    if (!player) return;
+    var def = null;
+    for (var i = 0; i < EQUIPMENT_DEFS.length; i++) if (EQUIPMENT_DEFS[i].id === id) def = EQUIPMENT_DEFS[i];
+    if (!def) return;
+    var lv = player.equipment[id] || 0;
+    var cost = def.baseCost * (lv + 1);
+    if (player.gold < cost) { toast(gt('game.toast.noGold'), 'bad'); return; }
+    player.gold -= cost;
+    player.equipment[id] = lv + 1;
+    if (def.stat === 'atk') player.atk += def.per;
+    else if (def.stat === 'def') player.def += def.per;
+    else { player.maxHp += def.per; player.hp += def.per; }
+    toast(gt('game.toast.upgrade', { item: gt(def.nameKey) }));
     render();
+    saveProgress(true);
   }
 
   function toggleAuto() {
-    if (state.auto) stopAuto();
+    if (!battleActive) return;
+    if (autoTimer) stopAuto();
     else {
-      state.auto = true;
       autoTimer = setInterval(attack, 1100);
       log(gt('game.log.autoOn'));
       render();
     }
   }
+  function stopAuto() { if (autoTimer) clearInterval(autoTimer); autoTimer = null; if (el('btn-auto')) el('btn-auto').textContent = gt('game.btn.auto'); }
 
-  function stopAuto() {
-    state.auto = false;
-    if (autoTimer) clearInterval(autoTimer);
-    autoTimer = null;
-    render();
+  /* ---------- 渲染 ---------- */
+  function render() {
+    if (!player) return;
+    var info = CLASS_INFO[player.characterClass] || CLASS_INFO.warrior;
+    el('top-name').textContent = player.username;
+    el('top-level').textContent = player.level;
+    el('top-gold').textContent = player.gold;
+    el('top-coins').textContent = player.coins;
+    el('char-name').textContent = player.username;
+    el('char-class').textContent = gt('game.classes.' + player.characterClass) + ' · Lv.' + player.level;
+    el('avatar').textContent = info.emoji;
+    el('stat-hp-text').textContent = Math.max(0, player.hp) + ' / ' + player.maxHp;
+    el('bar-hp').style.width = Math.max(0, Math.min(100, player.hp / player.maxHp * 100)) + '%';
+    el('stat-mp-text').textContent = player.mp + ' / ' + player.maxMp;
+    el('bar-mp').style.width = Math.max(0, Math.min(100, player.mp / player.maxMp * 100)) + '%';
+    var need = Math.round(expNeeded());
+    el('stat-exp-text').textContent = Math.round(player.exp) + ' / ' + need;
+    el('bar-exp').style.width = Math.max(0, Math.min(100, player.exp / need * 100)) + '%';
+    el('stat-atk').textContent = player.atk;
+    el('stat-def').textContent = player.def;
+    el('stat-gold').textContent = player.gold;
+    el('stat-coins').textContent = player.coins;
+    el('stat-total').textContent = Number(player.totalRecharged || 0).toFixed(2);
+
+    var m = findMonster(player.monsterId);
+    el('scene-name').textContent = monsterScene(m);
+    el('monster-grid').innerHTML = MONSTERS.map(function (item) {
+      return '<div class="monster-card' + (item.id === player.monsterId && battleActive ? ' active' : '') + '" data-monster="' + item.id + '">' +
+        '<span class="m-emoji">' + item.emoji + '</span><b>' + escapeHtml(monsterName(item)) + '</b>' +
+        '<span style="color:var(--muted);">Lv.' + item.level + '</span></div>';
+    }).join('');
+    el('equip-list').innerHTML = EQUIPMENT_DEFS.map(function (item) {
+      var lv = player.equipment[item.id] || 0;
+      var cost = item.baseCost * (lv + 1);
+      return '<div class="equip-item"><span>' + item.icon + ' ' + escapeHtml(gt(item.nameKey)) + ' +' + lv +
+        ' <span style="color:var(--muted);">(' + escapeHtml(gt(item.labelKey)) + '+' + (lv * item.per) + ')</span></span>' +
+        '<button class="btn" data-equip="' + item.id + '"' + (player.gold < cost ? ' disabled' : '') + '>' + cost + ' ' + escapeHtml(gt('game.equip.gold')) + '</button></div>';
+    }).join('');
+    el('btn-auto').textContent = autoTimer ? gt('game.btn.autoStop') : gt('game.btn.auto');
+    renderBattle();
   }
 
   /* ---------- 充值 ---------- */
@@ -298,37 +513,29 @@
     var parts = text.split('.');
     return Number(parts[0]) * 100 + (parts[1] ? Number((parts[1] + '00').slice(0, 2)) : 0);
   }
-
   function updateCoinPreview() {
     var cents = amountToCents(el('recharge-amount').value);
     var preview = el('coin-preview');
     var minCents = Math.round(Number(CONFIG.minAmount || 5) * 100);
     if (cents === null) { preview.textContent = gt('game.recharge.previewNone'); return; }
-    if (cents < minCents) {
-      preview.textContent = gt('game.recharge.belowMin', { min: Number(CONFIG.minAmount || 5).toFixed(2) });
-      return;
-    }
-    var coins = Math.round(cents / 100 * (Number(CONFIG.coinsPerDollar) || 10));
-    preview.textContent = gt('game.recharge.preview', { coins: coins.toLocaleString() });
+    if (cents < minCents) { preview.textContent = gt('game.recharge.belowMin', { min: Number(CONFIG.minAmount || 5).toFixed(2) }); return; }
+    preview.textContent = gt('game.recharge.preview', { coins: Math.round(cents / 100 * (Number(CONFIG.coinsPerDollar) || 10)).toLocaleString() });
   }
-
   function renderQuickAmounts() {
     var host = el('quick-amounts');
     if (!host) return;
-    var amounts = CONFIG.quickAmounts || [5, 10, 50, 100, 500];
-    host.innerHTML = amounts.map(function (value) {
-      return '<button type="button" data-amount="' + Number(value) + '">$' + Number(value) + '</button>';
+    host.innerHTML = (CONFIG.quickAmounts || [5,10,50,100,500]).map(function (v) {
+      return '<button type="button" data-amount="' + Number(v) + '">$' + Number(v) + '</button>';
     }).join('');
   }
-
   function showStep(step) {
     el('recharge-step-1').style.display = step === 1 ? 'block' : 'none';
     el('recharge-step-2').style.display = step === 2 ? 'block' : 'none';
     el('recharge-step-3').style.display = step === 3 ? 'block' : 'none';
     el('modal-title').textContent = step === 3 ? gt('game.recharge.doneTitle') : gt('game.recharge.title');
   }
-
   function openRecharge() {
+    if (!player) { toast(gt('game.account.needLogin'), 'bad'); return; }
     stopAuto();
     el('recharge-amount').value = '';
     updateCoinPreview();
@@ -336,138 +543,111 @@
     el('recharge-mask').classList.add('show');
     loadOrders();
   }
-
-  function closeRecharge() {
-    if (paying) return;
-    el('recharge-mask').classList.remove('show');
-  }
-
-  function makeRequestId() {
-    return 'rcg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
-  }
-
+  function closeRecharge() { if (!paying) el('recharge-mask').classList.remove('show'); }
   function pay() {
-    if (paying) return;
+    if (paying || !player) return;
     var amount = String(el('recharge-amount').value || '').trim();
     var cents = amountToCents(amount);
     var minCents = Math.round(Number(CONFIG.minAmount || 5) * 100);
     if (cents === null) { toast(gt('game.toast.needAmount'), 'bad'); return; }
     if (cents < minCents) { toast(gt('game.toast.belowMin', { min: Number(CONFIG.minAmount || 5).toFixed(2) }), 'bad'); return; }
     paying = true;
-    lastRequestId = makeRequestId();
+    var requestId = 'rcg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
     showStep(2);
-
-    fetch('/game/recharge', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      credentials: 'same-origin',
-      body: JSON.stringify({
-        amount: amount,
-        playerName: state.name,
-        payMethod: selectedMethod,
-        requestId: lastRequestId
-      })
-    })
-      .then(function (res) { return res.json().then(function (data) { return { status: res.status, data: data }; }); })
-      .then(function (result) {
+    api('/game/recharge', { amount: amount, payMethod: selectedMethod, requestId: requestId })
+      .then(function (r) {
         paying = false;
-        if (!result.data || !result.data.success) throw new Error((result.data && result.data.error) || gt('game.toast.network'));
-        state.coins += Number(result.data.coins) || 0;
-        saveState();
+        if (!r.data.success) throw new Error(r.data.error || gt('game.toast.network'));
+        player.coins = Number(r.data.balance) || player.coins;
+        player.totalRecharged = Number(r.data.totalRecharged) || player.totalRecharged;
         render();
-        el('recharge-result').innerHTML = gt('game.recharge.orderNo') + '：<b>' + escapeHtml(result.data.orderNumber) + '</b><br>' +
-          gt('game.recharge.amount') + '：<b>$' + Number(result.data.total).toFixed(2) + '</b><br>' +
-          gt('game.recharge.coinsReceived') + '：<b style="color:var(--gold);font-size:20px;">' + gt('game.recharge.resultCoins', { coins: Number(result.data.coins) }) + '</b><br>' +
-          gt('game.recharge.balance') + '：<b>' + gt('game.recharge.resultBalance', { coins: state.coins }) + '</b>';
+        el('recharge-result').innerHTML = gt('game.recharge.orderNo') + '：<b>' + escapeHtml(r.data.orderNumber) + '</b><br>' +
+          gt('game.recharge.amount') + '：<b>$' + Number(r.data.total).toFixed(2) + '</b><br>' +
+          gt('game.recharge.coinsReceived') + '：<b style="color:var(--gold);font-size:20px;">+' + Number(r.data.coins) + '</b><br>' +
+          gt('game.recharge.balance') + '：<b>' + player.coins + '</b>';
         showStep(3);
-        log(gt('game.log.recharge', { name: result.data.packageName, coins: result.data.coins }), 'gold');
+        log(gt('game.log.recharge', { name: '自定义充值', coins: r.data.coins }), 'gold');
         toast(gt('game.toast.rechargeOk'), 'good');
         loadOrders();
       })
-      .catch(function (err) {
-        paying = false;
-        showStep(1);
-        toast(err.message || gt('game.toast.network'), 'bad');
-      });
-  }
-
-  function escapeHtml(value) {
-    return String(value === undefined || value === null ? '' : value)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      .catch(function (e) { paying = false; showStep(1); toast(e.message || gt('game.toast.network'), 'bad'); });
   }
 
   function loadOrders() {
-    fetch('/game/orders?player=' + encodeURIComponent(state.name), {
-      credentials: 'same-origin', headers: { Accept: 'application/json' }
-    })
-      .then(function (res) { return res.ok ? res.json() : { orders: [] }; })
-      .then(function (data) {
-        var host = el('order-list');
-        if (!host) return;
-        var orders = (data && data.orders) || [];
-        if (!orders.length) { host.innerHTML = '<div style="font-size:12px;color:var(--muted);">' + escapeHtml(gt('game.recharge.noRecords')) + '</div>'; return; }
-        host.innerHTML = orders.slice(0, 8).map(function (o) {
-          return '<div class="order-item"><div class="oi-main"><b>' + escapeHtml(o.packageName || gt('game.recharge.title')) + '</b><br>' +
-            '<span class="oi-time">' + escapeHtml(o.orderNumber) + '</span></div>' +
-            '<div style="text-align:right;"><div>$ ' + Number(o.total).toFixed(2) + '</div>' +
-            '<span class="paid-tag">' + escapeHtml(gt('game.recharge.paid')) + '</span></div></div>';
-        }).join('');
-      })
-      .catch(function () { /* keep existing list */ });
-  }
-
-  function resetSave() {
-    if (!window.confirm(gt('game.resetConfirm'))) return;
-    localStorage.removeItem(SAVE_KEY);
-    state = defaultState();
-    stopAuto();
-    log(gt('game.log.reset'));
-    render();
-    toast(gt('game.toast.reset'));
+    if (!player) return;
+    api('/game/orders').then(function (r) {
+      var host = el('order-list');
+      if (!host) return;
+      var orders = (r.data && r.data.orders) || [];
+      if (!orders.length) { host.innerHTML = '<div style="font-size:12px;color:var(--muted);">' + escapeHtml(gt('game.recharge.noRecords')) + '</div>'; return; }
+      host.innerHTML = orders.slice(0, 8).map(function (o) {
+        return '<div class="order-item"><div class="oi-main"><b>' + escapeHtml(o.packageName || gt('game.recharge.title')) + '</b><br>' +
+          '<span class="oi-time">' + escapeHtml(o.orderNumber) + '</span></div>' +
+          '<div style="text-align:right;"><div>$ ' + Number(o.total).toFixed(2) + '</div>' +
+          '<span class="paid-tag">' + escapeHtml(gt('game.recharge.paid')) + '</span></div></div>';
+      }).join('');
+    }).catch(function () {});
   }
 
   /* ---------- 事件绑定 ---------- */
+  document.querySelectorAll('.login-tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('.login-tab').forEach(function (t) { t.classList.toggle('active', t === tab); });
+      var isLogin = tab.getAttribute('data-tab') === 'login';
+      el('login-form').style.display = isLogin ? 'block' : 'none';
+      el('register-form').style.display = isLogin ? 'none' : 'block';
+      loginMsg('');
+    });
+  });
+  el('class-grid').addEventListener('click', function (e) {
+    var card = e.target.closest('[data-class]');
+    if (!card) return;
+    selectedClass = card.getAttribute('data-class');
+    renderClassCards();
+  });
+  el('btn-login').addEventListener('click', doLogin);
+  el('btn-register').addEventListener('click', doRegister);
+  el('btn-logout').addEventListener('click', doLogout);
+  el('login-password').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+  el('reg-password2').addEventListener('keydown', function (e) { if (e.key === 'Enter') doRegister(); });
+
   el('btn-attack').addEventListener('click', attack);
   el('btn-skill').addEventListener('click', useSkill);
   el('btn-heal').addEventListener('click', heal);
   el('btn-auto').addEventListener('click', toggleAuto);
-  el('btn-reset').addEventListener('click', resetSave);
+  el('btn-leave-battle').addEventListener('click', leaveBattle);
   el('btn-open-recharge').addEventListener('click', openRecharge);
   el('btn-close-recharge').addEventListener('click', closeRecharge);
   el('btn-cancel-recharge').addEventListener('click', closeRecharge);
   el('btn-pay').addEventListener('click', pay);
   el('btn-done-recharge').addEventListener('click', closeRecharge);
-  el('recharge-mask').addEventListener('click', function (event) {
-    if (event.target === el('recharge-mask')) closeRecharge();
+  el('recharge-mask').addEventListener('click', function (e) { if (e.target === el('recharge-mask')) closeRecharge(); });
+  el('monster-grid').addEventListener('click', function (e) {
+    var card = e.target.closest('[data-monster]');
+    if (card && player) enterBattle(card.getAttribute('data-monster'));
   });
-
-  el('monster-grid').addEventListener('click', function (event) {
-    var card = event.target.closest('[data-monster]');
-    if (card) selectMonster(card.getAttribute('data-monster'));
-  });
-  el('equip-list').addEventListener('click', function (event) {
-    var btn = event.target.closest('[data-equip]');
+  el('equip-list').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-equip]');
     if (btn) upgrade(btn.getAttribute('data-equip'));
   });
   el('recharge-amount').addEventListener('input', updateCoinPreview);
-  el('quick-amounts').addEventListener('click', function (event) {
-    var btn = event.target.closest('[data-amount]');
+  el('quick-amounts').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-amount]');
     if (!btn) return;
     el('recharge-amount').value = btn.getAttribute('data-amount');
     updateCoinPreview();
   });
-  el('pay-methods').addEventListener('click', function (event) {
-    var btn = event.target.closest('[data-method]');
+  el('pay-methods').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-method]');
     if (!btn) return;
     selectedMethod = btn.getAttribute('data-method');
-    var buttons = el('pay-methods').querySelectorAll('.pay-method');
-    for (var i = 0; i < buttons.length; i++) buttons[i].classList.toggle('active', buttons[i] === btn);
+    el('pay-methods').querySelectorAll('.pay-method').forEach(function (b) { b.classList.toggle('active', b === btn); });
   });
 
   /* ---------- 启动 ---------- */
-  render();
+  renderClassCards();
   renderQuickAmounts();
-  log(gt('game.log.welcome'), 'gold');
-  loadOrders();
+  initCanvas();
+  startMovement();
+  api('/game/me').then(function (r) { if (r.data.success && r.data.player) applyPlayer(r.data.player); else showLogin(); }).catch(function () { showLogin(); });
 })();
