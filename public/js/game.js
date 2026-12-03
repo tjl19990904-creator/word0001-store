@@ -1,5 +1,5 @@
 /* ============================================================
-   传奇单机版 · 游戏逻辑
+   传奇单机版 · 游戏逻辑（多语言）
    单机进度保存在 localStorage；充值订单由服务端落库。
    ============================================================ */
 (function () {
@@ -7,24 +7,38 @@
 
   var SAVE_KEY = 'mir-web-save-v1';
   var CONFIG = window.GAME_CONFIG || { minAmount: 5, coinsPerDollar: 10, quickAmounts: [5, 10, 50, 100, 500] };
+  var DICT = window.I18N || {};
+
+  // 从服务端注入的字典取文案，支持 {var} 占位符替换。
+  function gt(key, vars) {
+    var text = DICT[key];
+    if (text === undefined || text === null) text = key;
+    text = String(text);
+    if (vars && typeof vars === 'object') {
+      text = text.replace(/\{(\w+)\}/g, function (match, name) {
+        return vars[name] !== undefined ? String(vars[name]) : match;
+      });
+    }
+    return text;
+  }
 
   var MONSTERS = [
-    { id: 'skull',  name: '骷髅战士',   emoji: '💀', level: 1,  hp: 60,  atk: 8,  def: 2,  exp: 20,  gold: 15,  scene: '沃玛森林' },
-    { id: 'orc',    name: '沃玛战士',   emoji: '👹', level: 3,  hp: 140, atk: 15, def: 5,  exp: 50,  gold: 40,  scene: '沃玛寺庙' },
-    { id: 'zuma',   name: '祖玛卫士',   emoji: '🗿', level: 6,  hp: 260, atk: 25, def: 10, exp: 110, gold: 90,  scene: '祖玛神殿' },
-    { id: 'demon',  name: '赤月恶魔',   emoji: '👿', level: 10, hp: 520, atk: 42, def: 18, exp: 260, gold: 220, scene: '赤月峡谷' },
-    { id: 'dragon', name: '魔龙教主',   emoji: '🐉', level: 15, hp: 1000, atk: 70, def: 30, exp: 600, gold: 500, scene: '魔龙城' }
+    { id: 'skull',  nameKey: 'game.monsters.skull',  sceneKey: 'game.scenes.forest', emoji: '💀', level: 1,  hp: 60,   atk: 8,  def: 2,  exp: 20,  gold: 15 },
+    { id: 'orc',    nameKey: 'game.monsters.orc',    sceneKey: 'game.scenes.temple', emoji: '👹', level: 3,  hp: 140,  atk: 15, def: 5,  exp: 50,  gold: 40 },
+    { id: 'zuma',   nameKey: 'game.monsters.zuma',   sceneKey: 'game.scenes.zuma',   emoji: '🗿', level: 6,  hp: 260,  atk: 25, def: 10, exp: 110, gold: 90 },
+    { id: 'demon',  nameKey: 'game.monsters.demon',  sceneKey: 'game.scenes.canyon', emoji: '👿', level: 10, hp: 520,  atk: 42, def: 18, exp: 260, gold: 220 },
+    { id: 'dragon', nameKey: 'game.monsters.dragon', sceneKey: 'game.scenes.dragon', emoji: '🐉', level: 15, hp: 1000, atk: 70, def: 30, exp: 600, gold: 500 }
   ];
 
   var EQUIPMENT = [
-    { id: 'weapon', name: '武器', icon: '⚔', baseCost: 100, stat: 'atk', per: 3, label: '攻击' },
-    { id: 'armor',  name: '铠甲', icon: '🛡', baseCost: 100, stat: 'def', per: 2, label: '防御' },
-    { id: 'helmet', name: '头盔', icon: '🪖', baseCost: 80,  stat: 'hp',  per: 20, label: '生命' }
+    { id: 'weapon', nameKey: 'game.equip.weapon', icon: '⚔', baseCost: 100, stat: 'atk', per: 3, labelKey: 'game.equip.atk' },
+    { id: 'armor',  nameKey: 'game.equip.armor',  icon: '🛡', baseCost: 100, stat: 'def', per: 2, labelKey: 'game.equip.def' },
+    { id: 'helmet', nameKey: 'game.equip.helmet', icon: '🪖', baseCost: 80,  stat: 'hp',  per: 20, labelKey: 'game.equip.hp' }
   ];
 
   function defaultState() {
     return {
-      name: '无名战士', level: 1, exp: 0, hp: 100, maxHp: 100, mp: 30, maxMp: 30,
+      name: gt('game.char.nameless'), level: 1, exp: 0, hp: 100, maxHp: 100, mp: 30, maxMp: 30,
       atk: 12, def: 6, gold: 0, coins: 0,
       equipment: { weapon: 0, armor: 0, helmet: 0 },
       monsterId: 'skull', monsterHp: MONSTERS[0].hp,
@@ -66,6 +80,8 @@
   }
 
   function currentMonster() { return findMonster(state.monsterId) || MONSTERS[0]; }
+  function monsterName(monster) { return gt(monster.nameKey); }
+  function monsterScene(monster) { return gt(monster.sceneKey); }
   function expNeeded() { return 100 * Math.pow(state.level, 1.35); }
 
   function el(id) { return document.getElementById(id); }
@@ -121,28 +137,28 @@
     el('stat-coins').textContent = state.coins;
 
     var monster = currentMonster();
-    el('scene-name').textContent = monster.scene;
+    el('scene-name').textContent = monsterScene(monster);
     el('monster-emoji').textContent = monster.emoji;
-    el('monster-name').textContent = monster.name;
-    el('monster-lv').textContent = 'Lv.' + monster.level + ' · 攻击 ' + monster.atk + ' · 防御 ' + monster.def;
+    el('monster-name').textContent = monsterName(monster);
+    el('monster-lv').textContent = 'Lv.' + monster.level + ' · ' + gt('game.char.atk') + ' ' + monster.atk + ' · ' + gt('game.char.def') + ' ' + monster.def;
     el('monster-hp-text').textContent = Math.max(0, state.monsterHp) + ' / ' + monster.hp;
     el('bar-monster-hp').style.width = Math.max(0, Math.min(100, state.monsterHp / monster.hp * 100)) + '%';
 
     el('monster-grid').innerHTML = MONSTERS.map(function (m) {
       return '<div class="monster-card' + (m.id === state.monsterId ? ' active' : '') + '" data-monster="' + m.id + '">' +
-        '<span class="m-emoji">' + m.emoji + '</span><b>' + m.name + '</b>' +
+        '<span class="m-emoji">' + m.emoji + '</span><b>' + escapeHtml(monsterName(m)) + '</b>' +
         '<span style="color:var(--muted);">Lv.' + m.level + '</span></div>';
     }).join('');
 
     el('equip-list').innerHTML = EQUIPMENT.map(function (item) {
       var lv = state.equipment[item.id] || 0;
       var cost = upgradeCost(item);
-      return '<div class="equip-item"><span>' + item.icon + ' ' + item.name + ' +' + lv +
-        ' <span style="color:var(--muted);">(' + item.label + '+' + (lv * item.per) + ')</span></span>' +
-        '<button class="btn" data-equip="' + item.id + '"' + (state.gold < cost ? ' disabled' : '') + '>' + cost + ' 金币</button></div>';
+      return '<div class="equip-item"><span>' + item.icon + ' ' + escapeHtml(gt(item.nameKey)) + ' +' + lv +
+        ' <span style="color:var(--muted);">(' + escapeHtml(gt(item.labelKey)) + '+' + (lv * item.per) + ')</span></span>' +
+        '<button class="btn" data-equip="' + item.id + '"' + (state.gold < cost ? ' disabled' : '') + '>' + cost + ' ' + escapeHtml(gt('game.equip.gold')) + '</button></div>';
     }).join('');
 
-    el('btn-auto').textContent = state.auto ? '⏸ 停止自动' : '▶ 自动战斗';
+    el('btn-auto').textContent = state.auto ? gt('game.btn.autoStop') : gt('game.btn.auto');
     saveState();
   }
 
@@ -156,7 +172,7 @@
     if (!monster) return;
     state.monsterId = monster.id;
     state.monsterHp = monster.hp;
-    log('你来到了 ' + monster.scene + '，遭遇 ' + monster.name + '。');
+    log(gt('game.log.arrive', { scene: monsterScene(monster), monster: monsterName(monster) }));
     render();
   }
 
@@ -166,15 +182,15 @@
     var raw = Math.max(1, Math.round(state.atk * multiplier - monster.def * 0.6 + Math.random() * 6));
     var damage = crit ? raw * 2 : raw;
     state.monsterHp -= damage;
-    floatDamage('-' + damage + (crit ? ' 暴击!' : ''), crit ? 'crit' : '');
-    log((crit ? '暴击！' : '') + '你对 ' + monster.name + ' 造成 ' + damage + ' 点伤害。', crit ? 'gold' : '');
+    floatDamage('-' + damage + (crit ? ' ' + gt('game.log.crit') : ''), crit ? 'crit' : '');
+    log(gt('game.log.hit', { monster: monsterName(monster), damage: damage }), crit ? 'gold' : '');
 
     if (state.monsterHp <= 0) {
       state.monsterHp = monster.hp;
       state.gold += monster.gold;
       state.exp += monster.exp;
-      log('击败 ' + monster.name + '！获得 ' + monster.exp + ' 经验、' + monster.gold + ' 金币。', 'good');
-      toast('击败 ' + monster.name + '，获得 ' + monster.gold + ' 金币');
+      log(gt('game.log.kill', { monster: monsterName(monster), exp: monster.exp, gold: monster.gold }), 'good');
+      toast(gt('game.toast.kill', { monster: monsterName(monster), gold: monster.gold }));
       checkLevelUp();
     }
     render();
@@ -191,14 +207,14 @@
       state.def += 2;
       state.hp = state.maxHp;
       state.mp = state.maxMp;
-      log('🎉 升级！当前等级 Lv.' + state.level + '，属性提升，生命魔法已回满。', 'gold');
-      toast('升级成功！Lv.' + state.level, 'good');
+      log(gt('game.log.levelUp', { level: state.level }), 'gold');
+      toast(gt('game.toast.levelUp', { level: state.level }), 'good');
       need = expNeeded();
     }
   }
 
   function attack() {
-    if (state.hp <= 0) { log('你已经倒下，请回城休整（点击「金创药」或使用重置存档）。', 'bad'); return; }
+    if (state.hp <= 0) { log(gt('game.log.down'), 'bad'); return; }
     dealDamage(1);
     counterAttack();
   }
@@ -209,7 +225,7 @@
     var damage = Math.max(1, Math.round(monster.atk - state.def * 0.5 + Math.random() * 4));
     state.hp -= damage;
     floatDamage('-' + damage, '');
-    log(monster.name + ' 反击，你受到 ' + damage + ' 点伤害。', 'bad');
+    log(gt('game.log.counter', { monster: monsterName(monster), damage: damage }), 'bad');
     if (state.hp <= 0) {
       state.hp = 0;
       var lost = Math.floor(state.gold * 0.2);
@@ -217,28 +233,28 @@
       state.hp = state.maxHp;
       state.mp = state.maxMp;
       state.monsterHp = monster.hp;
-      log('你被击败，回城复活，损失 ' + lost + ' 金币。', 'bad');
-      toast('战斗失败，已回城复活', 'bad');
+      log(gt('game.log.revive', { gold: lost }), 'bad');
+      toast(gt('game.toast.revive'), 'bad');
       stopAuto();
     }
     render();
   }
 
   function useSkill() {
-    if (state.mp < 10) { toast('魔法不足', 'bad'); return; }
+    if (state.mp < 10) { toast(gt('game.toast.noGold'), 'bad'); return; }
     state.mp -= 10;
     dealDamage(2.2);
     counterAttack();
   }
 
   function heal() {
-    if (state.gold < 20) { toast('金币不足', 'bad'); return; }
-    if (state.hp >= state.maxHp) { toast('生命已满'); return; }
+    if (state.gold < 20) { toast(gt('game.toast.noGold'), 'bad'); return; }
+    if (state.hp >= state.maxHp) { toast(gt('game.toast.fullHp')); return; }
     state.gold -= 20;
     var amount = Math.min(40, state.maxHp - state.hp);
     state.hp += amount;
     floatDamage('+' + amount, 'heal');
-    log('使用金创药，恢复 ' + amount + ' 点生命。', 'good');
+    log(gt('game.log.heal', { amount: amount }), 'good');
     render();
   }
 
@@ -247,14 +263,14 @@
     for (var i = 0; i < EQUIPMENT.length; i++) if (EQUIPMENT[i].id === id) item = EQUIPMENT[i];
     if (!item) return;
     var cost = upgradeCost(item);
-    if (state.gold < cost) { toast('金币不足', 'bad'); return; }
+    if (state.gold < cost) { toast(gt('game.toast.noGold'), 'bad'); return; }
     state.gold -= cost;
     state.equipment[id] = (state.equipment[id] || 0) + 1;
     if (item.stat === 'atk') state.atk += item.per;
     else if (item.stat === 'def') state.def += item.per;
     else { state.maxHp += item.per; state.hp += item.per; }
-    toast(item.name + ' 强化成功');
-    log(item.name + ' 强化至 +' + state.equipment[id] + '。', 'good');
+    toast(gt('game.toast.upgrade', { item: gt(item.nameKey) }));
+    log(gt('game.log.upgrade', { item: gt(item.nameKey), level: state.equipment[id] }), 'good');
     render();
   }
 
@@ -263,7 +279,7 @@
     else {
       state.auto = true;
       autoTimer = setInterval(attack, 1100);
-      log('开启自动战斗。');
+      log(gt('game.log.autoOn'));
       render();
     }
   }
@@ -287,13 +303,13 @@
     var cents = amountToCents(el('recharge-amount').value);
     var preview = el('coin-preview');
     var minCents = Math.round(Number(CONFIG.minAmount || 5) * 100);
-    if (cents === null) { preview.textContent = '到账元宝：—'; return; }
+    if (cents === null) { preview.textContent = gt('game.recharge.previewNone'); return; }
     if (cents < minCents) {
-      preview.textContent = '最低充值 ' + Number(CONFIG.minAmount || 5).toFixed(2) + ' 美元';
+      preview.textContent = gt('game.recharge.belowMin', { min: Number(CONFIG.minAmount || 5).toFixed(2) });
       return;
     }
     var coins = Math.round(cents / 100 * (Number(CONFIG.coinsPerDollar) || 10));
-    preview.textContent = '到账元宝：+' + coins.toLocaleString();
+    preview.textContent = gt('game.recharge.preview', { coins: coins.toLocaleString() });
   }
 
   function renderQuickAmounts() {
@@ -309,7 +325,7 @@
     el('recharge-step-1').style.display = step === 1 ? 'block' : 'none';
     el('recharge-step-2').style.display = step === 2 ? 'block' : 'none';
     el('recharge-step-3').style.display = step === 3 ? 'block' : 'none';
-    el('modal-title').textContent = step === 3 ? '充值完成' : '💎 元宝充值';
+    el('modal-title').textContent = step === 3 ? gt('game.recharge.doneTitle') : gt('game.recharge.title');
   }
 
   function openRecharge() {
@@ -335,8 +351,8 @@
     var amount = String(el('recharge-amount').value || '').trim();
     var cents = amountToCents(amount);
     var minCents = Math.round(Number(CONFIG.minAmount || 5) * 100);
-    if (cents === null) { toast('请输入有效金额（最多两位小数）', 'bad'); return; }
-    if (cents < minCents) { toast('充值金额最低 ' + Number(CONFIG.minAmount || 5).toFixed(2) + ' 美元', 'bad'); return; }
+    if (cents === null) { toast(gt('game.toast.needAmount'), 'bad'); return; }
+    if (cents < minCents) { toast(gt('game.toast.belowMin', { min: Number(CONFIG.minAmount || 5).toFixed(2) }), 'bad'); return; }
     paying = true;
     lastRequestId = makeRequestId();
     showStep(2);
@@ -355,23 +371,23 @@
       .then(function (res) { return res.json().then(function (data) { return { status: res.status, data: data }; }); })
       .then(function (result) {
         paying = false;
-        if (!result.data || !result.data.success) throw new Error((result.data && result.data.error) || '充值处理失败');
+        if (!result.data || !result.data.success) throw new Error((result.data && result.data.error) || gt('game.toast.network'));
         state.coins += Number(result.data.coins) || 0;
         saveState();
         render();
-        el('recharge-result').innerHTML = '订单号：<b>' + escapeHtml(result.data.orderNumber) + '</b><br>' +
-          '充值金额：<b>$' + Number(result.data.total).toFixed(2) + '</b><br>' +
-          '到账元宝：<b style="color:var(--gold);font-size:20px;">+' + Number(result.data.coins) + '</b><br>' +
-          '当前元宝余额：<b>' + state.coins + '</b>';
+        el('recharge-result').innerHTML = gt('game.recharge.orderNo') + '：<b>' + escapeHtml(result.data.orderNumber) + '</b><br>' +
+          gt('game.recharge.amount') + '：<b>$' + Number(result.data.total).toFixed(2) + '</b><br>' +
+          gt('game.recharge.coinsReceived') + '：<b style="color:var(--gold);font-size:20px;">' + gt('game.recharge.resultCoins', { coins: Number(result.data.coins) }) + '</b><br>' +
+          gt('game.recharge.balance') + '：<b>' + gt('game.recharge.resultBalance', { coins: state.coins }) + '</b>';
         showStep(3);
-        log('充值成功：' + result.data.packageName + '，+' + result.data.coins + ' 元宝。', 'gold');
-        toast('元宝已到账！', 'good');
+        log(gt('game.log.recharge', { name: result.data.packageName, coins: result.data.coins }), 'gold');
+        toast(gt('game.toast.rechargeOk'), 'good');
         loadOrders();
       })
       .catch(function (err) {
         paying = false;
         showStep(1);
-        toast(err.message || '网络异常，请重试', 'bad');
+        toast(err.message || gt('game.toast.network'), 'bad');
       });
   }
 
@@ -390,25 +406,25 @@
         var host = el('order-list');
         if (!host) return;
         var orders = (data && data.orders) || [];
-        if (!orders.length) { host.innerHTML = '<div style="font-size:12px;color:var(--muted);">暂无充值订单</div>'; return; }
+        if (!orders.length) { host.innerHTML = '<div style="font-size:12px;color:var(--muted);">' + escapeHtml(gt('game.recharge.noRecords')) + '</div>'; return; }
         host.innerHTML = orders.slice(0, 8).map(function (o) {
-          return '<div class="order-item"><div class="oi-main"><b>' + escapeHtml(o.packageName || '充值') + '</b><br>' +
+          return '<div class="order-item"><div class="oi-main"><b>' + escapeHtml(o.packageName || gt('game.recharge.title')) + '</b><br>' +
             '<span class="oi-time">' + escapeHtml(o.orderNumber) + '</span></div>' +
-            '<div style="text-align:right;"><div>¥ ' + Number(o.total).toFixed(2) + '</div>' +
-            '<span class="paid-tag">已到账</span></div></div>';
+            '<div style="text-align:right;"><div>$ ' + Number(o.total).toFixed(2) + '</div>' +
+            '<span class="paid-tag">' + escapeHtml(gt('game.recharge.paid')) + '</span></div></div>';
         }).join('');
       })
       .catch(function () { /* keep existing list */ });
   }
 
   function resetSave() {
-    if (!window.confirm('确定清空本机游戏进度吗？此操作不会影响已生成的充值订单。')) return;
+    if (!window.confirm(gt('game.resetConfirm'))) return;
     localStorage.removeItem(SAVE_KEY);
     state = defaultState();
     stopAuto();
-    log('存档已重置。');
+    log(gt('game.log.reset'));
     render();
-    toast('存档已重置');
+    toast(gt('game.toast.reset'));
   }
 
   /* ---------- 事件绑定 ---------- */
@@ -452,6 +468,6 @@
   /* ---------- 启动 ---------- */
   render();
   renderQuickAmounts();
-  log('欢迎来到传奇单机版！选择怪物开始战斗。', 'gold');
+  log(gt('game.log.welcome'), 'gold');
   loadOrders();
 })();

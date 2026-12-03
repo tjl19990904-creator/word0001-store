@@ -253,7 +253,9 @@
   "lang": {
     "label": "语言",
     "en": "English",
-    "zh": "简体中文"
+    "zh": "简体中文",
+    "fr": "Français",
+    "fon": "Fon (Bénin)"
   },
   "products": {
     "title": "全部商品",
@@ -430,5 +432,133 @@
     "received": "我们已收到您的订单，将尽快处理。",
     "shippingInfoSaved": "姓名与收货地址已保存，我们将按您填写的地址发货。",
     "saveOrder": "请保存好订单号，便于后续查询。"
+  },
+  "game": {
+    "meta": {
+      "title": "传奇单机版 · 网页游戏",
+      "subtitle": "Mir Web · 单机闯关"
+    },
+    "top": {
+      "role": "角色",
+      "level": "等级",
+      "gold": "金币",
+      "coins": "元宝"
+    },
+    "btn": {
+      "reset": "重置存档",
+      "recharge": "💎 充值",
+      "attack": "⚔ 攻击",
+      "skill": "✨ 烈火剑法（耗 10 魔法）",
+      "heal": "❤ 金创药（20 金币）",
+      "auto": "▶ 自动战斗",
+      "autoStop": "⏸ 停止自动",
+      "cancel": "取消",
+      "pay": "确认支付",
+      "done": "进入游戏",
+      "close": "关闭",
+      "quick": "快捷"
+    },
+    "resetConfirm": "确定清空本机游戏进度吗？此操作不会影响已生成的充值订单。",
+    "char": {
+      "title": "角色信息",
+      "className": "职业：战士 · 比奇城",
+      "nameless": "无名战士",
+      "hp": "生命",
+      "mp": "魔法",
+      "exp": "经验",
+      "atk": "攻击",
+      "def": "防御",
+      "gold": "金币",
+      "coins": "元宝"
+    },
+    "equip": {
+      "title": "装备强化",
+      "weapon": "武器",
+      "armor": "铠甲",
+      "helmet": "头盔",
+      "atk": "攻击",
+      "def": "防御",
+      "hp": "生命",
+      "gold": "金币"
+    },
+    "battle": {
+      "title": "战斗场景",
+      "log": "战斗日志",
+      "monsters": "选择怪物",
+      "records": "我的充值记录",
+      "tipsTitle": "玩法说明",
+      "tips": "点击怪物切换目标，使用技能与药品战斗。击败怪物获得经验与金币，升级提升属性。金币可强化装备，元宝通过下方「充值」获取（本版为模拟支付，订单会同步到游戏后台）。进度保存在本机浏览器，换设备不会同步。"
+    },
+    "monsters": {
+      "skull": "骷髅战士",
+      "orc": "沃玛战士",
+      "zuma": "祖玛卫士",
+      "demon": "赤月恶魔",
+      "dragon": "魔龙教主"
+    },
+    "scenes": {
+      "forest": "沃玛森林",
+      "temple": "沃玛寺庙",
+      "zuma": "祖玛神殿",
+      "canyon": "赤月峡谷",
+      "dragon": "魔龙城"
+    },
+    "log": {
+      "welcome": "欢迎来到传奇单机版！选择怪物开始战斗。",
+      "arrive": "你来到了 {scene}，遭遇 {monster}。",
+      "hit": "你对 {monster} 造成 {damage} 点伤害。",
+      "crit": "暴击！",
+      "kill": "击败 {monster}! 获得 {exp} 经验、{gold} 金币。",
+      "levelUp": "升级！当前等级 Lv.{level}，属性提升，生命魔法已回满。",
+      "counter": "{monster} 反击，你受到 {damage} 点伤害。",
+      "revive": "你被击败，回城复活，损失 {gold} 金币。",
+      "down": "你已经倒下，请回城休整（点击「金创药」或使用重置存档）。",
+      "heal": "使用金创药，恢复 {amount} 点生命。",
+      "upgrade": "{item} 强化至 +{level}。",
+      "autoOn": "开启自动战斗。",
+      "reset": "存档已重置。",
+      "recharge": "充值成功：{name}，+{coins} 元宝。"
+    },
+    "toast": {
+      "kill": "击败 {monster}，获得 {gold} 金币",
+      "levelUp": "升级成功！Lv.{level}",
+      "revive": "战斗失败，已回城复活",
+      "noGold": "金币不足",
+      "fullHp": "生命已满",
+      "upgrade": "{item} 强化成功",
+      "reset": "存档已重置",
+      "rechargeOk": "元宝已到账！",
+      "needAmount": "请输入有效金额（最多两位小数）",
+      "belowMin": "充值金额最低 ${min} 美元",
+      "network": "网络异常，请重试"
+    },
+    "recharge": {
+      "title": "💎 元宝充值",
+      "doneTitle": "充值完成",
+      "amountLabel": "输入充值金额（美元，最低 ${min}，上不封顶）",
+      "placeholder": "5.00",
+      "preview": "到账元宝：+{coins}",
+      "previewNone": "到账元宝：—",
+      "belowMin": "最低充值 ${min} 美元",
+      "payCard": "银行卡（模拟）",
+      "note": "演示模式：本页为支付流程模拟，不会调用真实收款通道，也不会产生真实扣款。确认后系统生成一张已到账的充值订单，可在游戏后台查看订单与订单总额。",
+      "processing": "正在处理支付，请稍候…",
+      "successTitle": "充值成功，元宝已到账",
+      "orderNo": "订单号",
+      "amount": "充值金额",
+      "coinsReceived": "到账元宝",
+      "balance": "当前元宝余额",
+      "noRecords": "暂无充值订单",
+      "paid": "已到账",
+      "resultCoins": "+{coins}",
+      "resultBalance": "{coins}"
+    },
+    "lang": {
+      "label": "语言",
+      "en": "English",
+      "zh": "简体中文",
+      "fr": "Français",
+      "fon": "Fon (Bénin)"
+    }
   }
 }

@@ -1,68 +1,79 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="{{lang}}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>传奇单机版 · 网页游戏</title>
+  <title>{{t:game.meta.title}}</title>
+  <link rel="canonical" href="{{canonicalUrl}}">
+  <link rel="alternate" hreflang="en" href="{{altEnUrl}}">
+  <link rel="alternate" hreflang="zh-CN" href="{{altZhUrl}}">
+  <link rel="alternate" hreflang="fr" href="{{baseUrl}}/fr/">
+  <link rel="alternate" hreflang="fon" href="{{baseUrl}}/fon/">
   <link rel="stylesheet" href="/css/game.css">
 </head>
 <body>
   <!-- 顶部栏 -->
   <header class="game-topbar">
-    <div class="game-brand">⚔ 传奇单机版 <small>Mir Web · 单机闯关</small></div>
+    <div class="game-brand">⚔ {{t:game.meta.title}} <small>{{t:game.meta.subtitle}}</small></div>
     <div class="topbar-stats">
-      <span>角色 <b id="top-name">—</b></span>
-      <span>等级 <b id="top-level">1</b></span>
-      <span>金币 <b id="top-gold">0</b></span>
-      <span>元宝 <b id="top-coins">0</b></span>
+      <span>{{t:game.top.role}} <b id="top-name">—</b></span>
+      <span>{{t:game.top.level}} <b id="top-level">1</b></span>
+      <span>{{t:game.top.gold}} <b id="top-gold">0</b></span>
+      <span>{{t:game.top.coins}} <b id="top-coins">0</b></span>
     </div>
     <div class="topbar-actions">
-      <button class="btn btn-sm" id="btn-reset" title="清空本机游戏进度">重置存档</button>
-      <button class="btn btn-recharge" id="btn-open-recharge">💎 充值</button>
+      <button class="btn btn-sm" id="btn-reset" title="{{t:game.btn.reset}}">{{t:game.btn.reset}}</button>
+      <button class="btn btn-recharge" id="btn-open-recharge">{{t:game.btn.recharge}}</button>
     </div>
   </header>
+
+  <!-- 语言切换器 -->
+  <nav class="game-langbar" aria-label="{{t:game.lang.label}}">
+    <span class="lang-label">{{t:game.lang.label}}:</span>
+    {{gameLangLinks}}
+  </nav>
 
   <div class="game-layout">
     <!-- 左：角色 -->
     <section class="panel">
-      <h3>角色信息</h3>
+      <h3>{{t:game.char.title}}</h3>
       <div class="avatar">🧙</div>
-      <div class="char-name" id="char-name">无名战士</div>
-      <div class="char-class">职业：战士 · 比奇城</div>
-      <div class="stat-row"><span>生命</span><span id="stat-hp-text">100 / 100</span></div>
+      <div class="char-name" id="char-name">{{t:game.char.nameless}}</div>
+      <div class="char-class">{{t:game.char.className}}</div>
+      <div class="stat-row"><span>{{t:game.char.hp}}</span><span id="stat-hp-text">100 / 100</span></div>
       <div class="bar hp"><i id="bar-hp" style="width:100%"></i></div>
-      <div class="stat-row"><span>魔法</span><span id="stat-mp-text">30 / 30</span></div>
+      <div class="stat-row"><span>{{t:game.char.mp}}</span><span id="stat-mp-text">30 / 30</span></div>
       <div class="bar mp"><i id="bar-mp" style="width:100%"></i></div>
-      <div class="stat-row"><span>经验</span><span id="stat-exp-text">0 / 100</span></div>
+      <div class="stat-row"><span>{{t:game.char.exp}}</span><span id="stat-exp-text">0 / 100</span></div>
       <div class="bar exp"><i id="bar-exp" style="width:0%"></i></div>
-      <div class="stat-row"><span>攻击</span><span id="stat-atk">12</span></div>
-      <div class="stat-row"><span>防御</span><span id="stat-def">6</span></div>
-      <div class="stat-row"><span>金币</span><span id="stat-gold">0</span></div>
-      <div class="stat-row"><span>元宝</span><span id="stat-coins">0</span></div>
-      <h3 style="margin-top:18px;">装备强化</h3>
+      <div class="stat-row"><span>{{t:game.char.atk}}</span><span id="stat-atk">12</span></div>
+      <div class="stat-row"><span>{{t:game.char.def}}</span><span id="stat-def">6</span></div>
+      <div class="stat-row"><span>{{t:game.char.gold}}</span><span id="stat-gold">0</span></div>
+      <div class="stat-row"><span>{{t:game.char.coins}}</span><span id="stat-coins">0</span></div>
+      <h3 style="margin-top:18px;">{{t:game.equip.title}}</h3>
       <div class="equip-list" id="equip-list"></div>
     </section>
 
     <!-- 中：战斗 -->
     <div class="center-col">
       <section class="panel">
-        <h3>战斗场景 · <span id="scene-name">沃玛森林</span></h3>
+        <h3>{{t:game.battle.title}} · <span id="scene-name">{{t:game.scenes.forest}}</span></h3>
         <div class="battle-hero" id="battle-hero">
           <div class="monster-emoji" id="monster-emoji">💀</div>
-          <div class="monster-name" id="monster-name">骷髅战士</div>
-          <div class="monster-lv" id="monster-lv">Lv.1 · 攻击 8 · 防御 2</div>
+          <div class="monster-name" id="monster-name">{{t:game.monsters.skull}}</div>
+          <div class="monster-lv" id="monster-lv">Lv.1</div>
           <div class="monster-hp"><div class="bar hp"><i id="bar-monster-hp" style="width:100%"></i></div></div>
           <div class="monster-hp-text" id="monster-hp-text">60 / 60</div>
         </div>
         <div class="battle-controls">
-          <button class="btn btn-primary" id="btn-attack">⚔ 攻击</button>
-          <button class="btn" id="btn-skill">✨ 烈火剑法（耗 10 魔法）</button>
-          <button class="btn" id="btn-heal">❤ 金创药（20 金币）</button>
-          <button class="btn" id="btn-auto">▶ 自动战斗</button>
+          <button class="btn btn-primary" id="btn-attack">{{t:game.btn.attack}}</button>
+          <button class="btn" id="btn-skill">{{t:game.btn.skill}}</button>
+          <button class="btn" id="btn-heal">{{t:game.btn.heal}}</button>
+          <button class="btn" id="btn-auto">{{t:game.btn.auto}}</button>
         </div>
       </section>
       <section class="panel">
-        <h3>战斗日志</h3>
+        <h3>{{t:game.battle.log}}</h3>
         <div class="log-box" id="log-box"></div>
       </section>
     </div>
@@ -70,61 +81,57 @@
     <!-- 右：怪物 / 记录 -->
     <div class="side-col">
       <section class="panel">
-        <h3>选择怪物</h3>
+        <h3>{{t:game.battle.monsters}}</h3>
         <div class="monster-grid" id="monster-grid"></div>
       </section>
       <section class="panel">
-        <h3>我的充值记录</h3>
-        <div class="order-list" id="order-list"><div style="font-size:12px;color:var(--muted);">暂无充值订单</div></div>
+        <h3>{{t:game.battle.records}}</h3>
+        <div class="order-list" id="order-list"><div style="font-size:12px;color:var(--muted);">{{t:game.recharge.noRecords}}</div></div>
       </section>
       <section class="panel">
-        <h3>玩法说明</h3>
-        <div style="font-size:12px;line-height:1.9;color:var(--muted);">
-          点击怪物切换目标，使用技能与药品战斗。击败怪物获得经验与金币，升级提升属性。
-          金币可强化装备，元宝通过下方「充值」获取（本版为模拟支付，订单会同步到游戏后台）。
-          进度保存在本机浏览器，换设备不会同步。
-        </div>
+        <h3>{{t:game.battle.tipsTitle}}</h3>
+        <div style="font-size:12px;line-height:1.9;color:var(--muted);">{{t:game.battle.tips}}</div>
       </section>
     </div>
   </div>
 
   <!-- 充值弹窗 -->
   <div class="modal-mask" id="recharge-mask">
-    <div class="modal" role="dialog" aria-modal="true" aria-label="游戏充值">
+    <div class="modal" role="dialog" aria-modal="true" aria-label="{{t:game.recharge.title}}">
       <div class="modal-head">
-        <h2 id="modal-title">💎 元宝充值</h2>
-        <button class="modal-close" id="btn-close-recharge" aria-label="关闭">&times;</button>
+        <h2 id="modal-title">{{t:game.recharge.title}}</h2>
+        <button class="modal-close" id="btn-close-recharge" aria-label="{{t:game.btn.close}}">&times;</button>
       </div>
       <div id="recharge-step-1">
-        <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">输入充值金额（美元，最低 $5.00，上不封顶）</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:10px;">{{t:game.recharge.amountLabel}}</div>
         <div class="amount-input-wrap">
           <span>$</span>
-          <input type="number" id="recharge-amount" min="5" step="0.01" placeholder="5.00" inputmode="decimal">
+          <input type="number" id="recharge-amount" min="5" step="0.01" placeholder="{{t:game.recharge.placeholder}}" inputmode="decimal">
         </div>
         <div class="quick-amounts" id="quick-amounts"></div>
-        <div class="coin-preview" id="coin-preview">到账元宝：—</div>
+        <div class="coin-preview" id="coin-preview">{{t:game.recharge.previewNone}}</div>
         <div class="pay-methods" id="pay-methods">
-          <button class="pay-method active" data-method="card">银行卡（模拟）</button>
+          <button class="pay-method active" data-method="card">{{t:game.recharge.payCard}}</button>
         </div>
-        <div class="pay-note">演示模式：本页为支付流程模拟，不会调用真实收款通道，也不会产生真实扣款。确认后系统生成一张已到账的充值订单，可在游戏后台查看订单与订单总额。</div>
+        <div class="pay-note">{{t:game.recharge.note}}</div>
         <div class="modal-actions">
-          <button class="btn" id="btn-cancel-recharge">取消</button>
-          <button class="btn btn-recharge" id="btn-pay">确认支付</button>
+          <button class="btn" id="btn-cancel-recharge">{{t:game.btn.cancel}}</button>
+          <button class="btn btn-recharge" id="btn-pay">{{t:game.btn.pay}}</button>
         </div>
       </div>
       <div id="recharge-step-2" style="display:none;">
         <div class="pay-status">
           <div class="spinner"></div>
-          <div>正在处理支付，请稍候…</div>
+          <div>{{t:game.recharge.processing}}</div>
         </div>
       </div>
       <div id="recharge-step-3" style="display:none;">
         <div class="pay-status">
           <div class="success-icon">✅</div>
-          <h2 style="margin:0 0 8px;color:var(--green);">充值成功，元宝已到账</h2>
+          <h2 style="margin:0 0 8px;color:var(--green);">{{t:game.recharge.successTitle}}</h2>
           <div id="recharge-result" style="font-size:14px;line-height:1.9;"></div>
           <div class="modal-actions" style="justify-content:center;">
-            <button class="btn btn-primary" id="btn-done-recharge">进入游戏</button>
+            <button class="btn btn-primary" id="btn-done-recharge">{{t:game.btn.done}}</button>
           </div>
         </div>
       </div>
@@ -133,7 +140,10 @@
 
   <div class="toast-wrap" id="toast-wrap"></div>
 
-  <script>window.GAME_CONFIG = {{data:json:rechargeConfig}};</script>
+  <script>
+    window.I18N = {{data:json:clientDictionary}};
+    window.GAME_CONFIG = {{data:json:rechargeConfig}};
+  </script>
   <script src="/js/game.js"></script>
 </body>
 </html>

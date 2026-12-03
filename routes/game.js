@@ -8,6 +8,7 @@ const express = require('express');
 const crypto = require('crypto');
 const db = require('../db/init');
 const renderPage = require('../lib/render');
+const i18n = require('../lib/i18n');
 const {
   MIN_RECHARGE_CENTS, COINS_PER_DOLLAR, QUICK_AMOUNTS,
   parseAmountToCents, coinsForCents
@@ -15,18 +16,39 @@ const {
 
 const router = express.Router();
 
+function escapeHtml(value) {
+  return String(value === undefined || value === null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 // 仅保留银行卡（模拟）一种支付方式；微信、支付宝已移除。
 const PAY_METHOD_NAMES = { card: '银行卡（模拟）' };
 
 // 游戏首页（挂在 store 路由之前，覆盖原商城首页）
 router.get('/', (req, res) => {
+  const locale = req.locale || i18n.DEFAULT_LOCALE;
+  const currentPath = String(req.originalUrl || '/').split('?')[0];
+  const baseUrl = i18n.getBaseUrl(req);
+  const links = i18n.localeLinks(baseUrl, currentPath, locale);
+  const gameLangLinks = links.map(link => {
+    // 词条 key 用 zh，URL locale 用 zh-CN，需要映射。
+    const key = link.locale === 'zh-CN' ? 'zh' : link.locale;
+    // 切换器用相对路径，避免绝对 URL 与当前域名/端口不一致。
+    const href = i18n.pathForLocale(link.locale, '/');
+    return '<a class="lang-link' + (link.active ? ' active' : '') + '" href="' + href + '"' +
+      (link.active ? ' aria-current="page"' : '') + '>' + escapeHtml(i18n.t(locale, 'game.lang.' + key)) + '</a>';
+  }).join('');
+
   renderPage(res, 'game.html', {
     rechargeConfig: {
       minAmount: MIN_RECHARGE_CENTS / 100,
       coinsPerDollar: COINS_PER_DOLLAR,
       quickAmounts: QUICK_AMOUNTS
     },
-    pageTitle: '传奇单机版'
+    gameLangLinks,
+    baseUrl,
+    pageTitle: i18n.t(locale, 'game.meta.title')
   });
 });
 

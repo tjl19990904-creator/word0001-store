@@ -48,6 +48,19 @@ a { color: var(--gold); }
 .btn-recharge { background: linear-gradient(180deg,#d9483b,#9d2b22); border-color:#ef8a7f; color:#fff; font-weight:700; }
 .btn:disabled { opacity:.45; cursor:not-allowed; }
 
+/* 语言切换器 */
+.game-langbar {
+  display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap;
+  padding:9px 12px; background:#10141e; border-bottom:1px solid var(--line);
+}
+.game-langbar .lang-label { font-size:12px; color:var(--muted); margin-right:4px; }
+.lang-link {
+  font-size:12px; color:var(--muted); text-decoration:none; padding:4px 11px;
+  border:1px solid var(--line); border-radius:14px; transition:.15s; white-space:nowrap;
+}
+.lang-link:hover { color:var(--gold); border-color:var(--gold-dim); }
+.lang-link.active { color:#1a1206; background:var(--gold); border-color:var(--gold); font-weight:700; }
+
 /* 布局 */
 .game-layout { max-width: 1240px; margin: 0 auto; padding: 18px; display:grid; gap:16px; grid-template-columns: 280px 1fr 300px; align-items:start; }
 .panel { background: var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; }

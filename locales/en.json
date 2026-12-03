@@ -253,7 +253,9 @@
   "lang": {
     "label": "Language",
     "en": "English",
-    "zh": "简体中文"
+    "zh": "简体中文",
+    "fr": "Français",
+    "fon": "Fon (Bénin)"
   },
   "products": {
     "title": "All Products",
@@ -430,5 +432,133 @@
     "received": "We've received your order and will process it shortly.",
     "shippingInfoSaved": "Your name and shipping address have been saved. We'll ship to the address you provided.",
     "saveOrder": "Keep your order number handy in case you need to check on it."
+  },
+  "game": {
+    "meta": {
+      "title": "Mir Legend · Web Game",
+      "subtitle": "Mir Web · Solo Adventure"
+    },
+    "top": {
+      "role": "Hero",
+      "level": "Level",
+      "gold": "Gold",
+      "coins": "Ingots"
+    },
+    "btn": {
+      "reset": "Reset Save",
+      "recharge": "💎 Recharge",
+      "attack": "⚔ Attack",
+      "skill": "✨ Fire Sword (10 MP)",
+      "heal": "❤ Potion (20 gold)",
+      "auto": "▶ Auto Battle",
+      "autoStop": "⏸ Stop Auto",
+      "cancel": "Cancel",
+      "pay": "Confirm Payment",
+      "done": "Enter Game",
+      "close": "Close",
+      "quick": "Quick"
+    },
+    "resetConfirm": "Clear all local game progress? Recharge orders already created will not be affected.",
+    "char": {
+      "title": "Character",
+      "className": "Warrior · Bichi",
+      "nameless": "Nameless Warrior",
+      "hp": "HP",
+      "mp": "MP",
+      "exp": "EXP",
+      "atk": "ATK",
+      "def": "DEF",
+      "gold": "Gold",
+      "coins": "Ingots"
+    },
+    "equip": {
+      "title": "Equipment",
+      "weapon": "Weapon",
+      "armor": "Armor",
+      "helmet": "Helmet",
+      "atk": "ATK",
+      "def": "DEF",
+      "hp": "HP",
+      "gold": "gold"
+    },
+    "battle": {
+      "title": "Battlefield",
+      "log": "Battle Log",
+      "monsters": "Choose a Monster",
+      "records": "My Recharge Orders",
+      "tipsTitle": "How to Play",
+      "tips": "Click a monster to switch targets; use skills and potions in battle. Defeat monsters for EXP and gold, and level up to boost your stats. Spend gold to upgrade equipment. Recharge to get ingots (simulated payment; orders sync to the game admin). Progress is saved in this browser only."
+    },
+    "monsters": {
+      "skull": "Skeleton Warrior",
+      "orc": "Woma Warrior",
+      "zuma": "Zuma Guard",
+      "demon": "Red Moon Demon",
+      "dragon": "Dragon Lord"
+    },
+    "scenes": {
+      "forest": "Woma Forest",
+      "temple": "Woma Temple",
+      "zuma": "Zuma Sanctum",
+      "canyon": "Red Moon Canyon",
+      "dragon": "Dragon City"
+    },
+    "log": {
+      "welcome": "Welcome to Mir Legend! Pick a monster and start fighting.",
+      "arrive": "You entered {scene} and met {monster}.",
+      "hit": "You hit {monster} for {damage} damage.",
+      "crit": "Critical!",
+      "kill": "Defeated {monster}! +{exp} EXP, +{gold} gold.",
+      "levelUp": "Level up! You are now Lv.{level}. Stats increased and HP/MP restored.",
+      "counter": "{monster} counterattacks for {damage} damage.",
+      "revive": "You were defeated and revived in town, losing {gold} gold.",
+      "down": "You have fallen. Return to town (use a potion or reset your save).",
+      "heal": "Used a potion, restored {amount} HP.",
+      "upgrade": "{item} upgraded to +{level}.",
+      "autoOn": "Auto battle enabled.",
+      "reset": "Save reset.",
+      "recharge": "Recharge successful: {name}, +{coins} ingots."
+    },
+    "toast": {
+      "kill": "Defeated {monster}, +{gold} gold",
+      "levelUp": "Level up! Lv.{level}",
+      "revive": "Defeated — revived in town",
+      "noGold": "Not enough gold",
+      "fullHp": "HP is already full",
+      "upgrade": "{item} upgraded",
+      "reset": "Save reset",
+      "rechargeOk": "Ingots credited!",
+      "needAmount": "Please enter a valid amount (up to 2 decimals)",
+      "belowMin": "Minimum recharge is ${min}",
+      "network": "Network error, please try again"
+    },
+    "recharge": {
+      "title": "💎 Ingot Recharge",
+      "doneTitle": "Recharge Complete",
+      "amountLabel": "Enter amount in USD (minimum ${min}, no upper limit)",
+      "placeholder": "5.00",
+      "preview": "Ingots received: {coins}",
+      "previewNone": "Ingots received: —",
+      "belowMin": "Minimum recharge ${min}",
+      "payCard": "Bank Card (simulated)",
+      "note": "Demo mode: this is a simulated payment. No real gateway is called and no money is charged. A paid recharge order is created and can be viewed in the game admin.",
+      "processing": "Processing payment, please wait…",
+      "successTitle": "Recharge successful, ingots credited",
+      "orderNo": "Order No.",
+      "amount": "Amount",
+      "coinsReceived": "Ingots received",
+      "balance": "Current ingot balance",
+      "noRecords": "No recharge orders yet",
+      "paid": "Credited",
+      "resultCoins": "+{coins}",
+      "resultBalance": "{coins}"
+    },
+    "lang": {
+      "label": "Language",
+      "en": "English",
+      "zh": "简体中文",
+      "fr": "Français",
+      "fon": "Fon (Bénin)"
+    }
   }
 }

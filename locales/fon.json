@@ -1,0 +1,137 @@
+{
+  "game": {
+    "meta": {
+      "title": "Mir Légende · Ayi azɔ̌n",
+      "subtitle": "Mir Web · Kpo ɖokpo ɖe tɔn"
+    },
+    "top": {
+      "role": "Akwɛ̀",
+      "level": "Nivo",
+      "gold": "Sika",
+      "coins": "Lingot"
+    },
+    "btn": {
+      "reset": "Ɖe afɔ́nú",
+      "recharge": "💎 Kplé",
+      "attack": "⚔ Zon",
+      "skill": "✨ Épée dotó (10 PM)",
+      "heal": "❤ Amasi sika (20)",
+      "auto": "▶ Zon kpoɖo",
+      "autoStop": "⏸ Te zon",
+      "cancel": "Dó kpo",
+      "pay": "Gbejizɛ̀n",
+      "done": "Yi azɔ̌n mɛ",
+      "close": "Hɛn",
+      "quick": "Yaya"
+    },
+    "resetConfirm": "A na ɖe afɔ́nú tɔn lɛ bǐ kpo à? Akwɛ̀ kplé tɔn lɛ ɖo wɛ kpo nɔ nɔ́.",
+    "char": {
+      "title": "Gbɛtɔ́",
+      "className": "Sɔ́jia · Bichi",
+      "nameless": "Sɔ́jia tɛnmɛ tɛnmɛ",
+      "hp": "Agbaza",
+      "mp": "Azu",
+      "exp": "Nukɔnyiyi",
+      "atk": "Hɛn",
+      "def": "Hwlɛn",
+      "gold": "Sika",
+      "coins": "Lingot"
+    },
+    "equip": {
+      "title": "Aniwu",
+      "weapon": "Hɛnvɔ",
+      "armor": "Avɔ hwlɛn tɔn",
+      "helmet": "Takɛ",
+      "atk": "Hɛn",
+      "def": "Hwlɛn",
+      "hp": "Agbaza",
+      "gold": "sika"
+    },
+    "battle": {
+      "title": "Fí zon tɔn",
+      "log": "Wɛn zon tɔn",
+      "monsters": "Zé mɔ̀nstrɛ",
+      "records": "Akwɛ̀ kplé ce lɛ",
+      "tipsTitle": "Lɛ wɔn",
+      "tips": "Zé mɔ̀nstrɛ ɖokpo dó kpɔ́n: é nɔ hɛn wɛ. Zon kpo azu kpo amasi kpo. Gble mɔ̀nstrɛ lɛ é nɔ́ nyi nukɔnyiyi kpo sika kpo; nivo mɛ nɔ́ ɖo agbaza kpo hlɔnhlɔn kpo wu. Sika dó ɖeji aniwu lɛ. Kplé lingot (gbejizɛ̀n kpo kpo); akwɛ̀ lɛ nɔ yi kplicate azɔ̌n tɔn mɛ. Afɔ́nú nɔ nɔ́ azɔ̌nmitɔn mɛ kpo."
+    },
+    "monsters": {
+      "skull": "Sɔ́jia xùkú",
+      "orc": "Sɔ́jia Woma",
+      "zuma": "Hwlɛntɔ́ Zuma",
+      "demon": "Mɔ̀nstrɛ Kplegba",
+      "dragon": "Axɔ́su Aklama"
+    },
+    "scenes": {
+      "forest": "Zungbo Woma",
+      "temple": "Tɛmple Woma",
+      "zuma": "Fí Zuma tɔn",
+      "canyon": "Kanyon Kplegba",
+      "dragon": "Toxo Aklama"
+    },
+    "log": {
+      "welcome": "Afligba azɔ̌n mɛ! Zé mɔ̀nstrɛ ɖokpo bo zon.",
+      "arrive": "A yi {scene} mɛ, bo mɔ {monster}.",
+      "hit": "A hɛn {monster} kpo hlɔnhlɔn {damage} kpo.",
+      "crit": "Hɛn gã!",
+      "kill": "A gble {monster}! +{exp} nukɔnyiyi, +{gold} sika.",
+      "levelUp": "Nivo kɔn! A ɖo Nv.{level}. Agbaza kpo azu kpo wɔ́.",
+      "counter": "{monster} hɛn a kpo {damage} kpo.",
+      "revive": "A ylɔ, axɔ́n ɖo toxo mɛ, sika {gold} bu.",
+      "down": "A gble. Lɛ yi toxo mɛ (amasi kpo afɔ́nú kpo).",
+      "heal": "A zan amasi, agbaza {amount} wɔ́.",
+      "upgrade": "{item} yi +{level}.",
+      "autoOn": "Zon kpoɖo jɛ.",
+      "reset": "Afɔ́nú ɖe.",
+      "recharge": "Kplé jɛ: {name}, +{coins} lingot."
+    },
+    "toast": {
+      "kill": "{monster} gble, +{gold} sika",
+      "levelUp": "Nivo kɔn! Nv.{level}",
+      "revive": "A ylɔ — axɔ́ toxo mɛ",
+      "noGold": "Sika dɔn",
+      "fullHp": "Agbaza xɔ́",
+      "upgrade": "{item} yi",
+      "reset": "Afɔ́nú ɖe",
+      "rechargeOk": "Lingot lɛ yi!",
+      "needAmount": "Wɛ akwɛ̀ tɔn ɖagbe (décimal 2)",
+      "belowMin": "Kplé tɔn dɔn wɛ ${min} $",
+      "network": "Azɔ̌n ɖo wɛ, lɛ kpɔ́n"
+    },
+    "recharge": {
+      "title": "💎 Lingot kplé",
+      "doneTitle": "Kplé jɛ",
+      "amountLabel": "Wɛ akwɛ̀ USD tɔn (dɔn ${min} $, yi wu ɖe)",
+      "placeholder": "5.00",
+      "preview": "Lingot mɛ: +{coins}",
+      "previewNone": "Lingot mɛ: —",
+      "belowMin": "Dɔn ${min} $",
+      "payCard": "Akwɛ̀kɛ (kpo kpo)",
+      "note": "Azɔ̌n nɛ ɖo kpɔ́n kpo: é nɔ kplé akwɛ̀ kpo. Azɔ̌ngbɛ́nɔ ɖe nɔ yi, akwɛ̀ ɖe nɔ bu. Akwɛ̀ kplé tɔn nɔ nɔ́ kplicate azɔ̌n mɛ.",
+      "processing": "Akwɛ̀ tɔn nɔ xo, mi te…",
+      "successTitle": "Kplé jɛ, lingot lɛ yi",
+      "orderNo": "Akwɛ̀ zɔ́n",
+      "amount": "Akwɛ̀",
+      "coinsReceived": "Lingot mɛ",
+      "balance": "Lingot tɔn",
+      "noRecords": "Akwɛ̀ kplé ɖe",
+      "paid": "Yi",
+      "resultCoins": "+{coins}",
+      "resultBalance": "{coins}"
+    },
+    "lang": {
+      "label": "Gbè",
+      "en": "English",
+      "zh": "简体中文",
+      "fr": "Français",
+      "fon": "Fon (Bénin)"
+    }
+  },
+  "lang": {
+    "label": "Gbè",
+    "en": "English",
+    "zh": "简体中文",
+    "fr": "Français",
+    "fon": "Fon (Bénin)"
+  }
+}
