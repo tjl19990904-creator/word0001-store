@@ -253,17 +253,19 @@
       "subtotal": 188.88,
       "tax": 0,
       "total": 188.88,
-      "status": "pending",
-      "payment_status": "failed",
+      "status": "cancelled",
+      "payment_status": "cancelled",
       "payment_method": "stripe",
       "payment_account_id": 2,
       "notes": "",
       "transaction_id": "pi_3UabVjR6wNKB5sbi27N2dJKf",
       "created_at": "2026-11-11T13:24:23.636Z",
-      "updated_at": "2026-11-11T14:24:07.617Z",
+      "updated_at": "2026-12-03T16:39:11.182Z",
       "migrated_from_live": true,
       "payment_token": "3bcc0bcac34bb41dadf96a8eaf7cc9dfb7a0f13f0ce66c66",
-      "payment_token_expires_at": "2026-11-18T14:24:07.616Z"
+      "payment_token_expires_at": "2026-11-18T14:24:07.616Z",
+      "cancelled_at": "2026-12-03T16:39:11.180Z",
+      "cancel_reason": "后台取消"
     }
   ],
   "order_items": [
