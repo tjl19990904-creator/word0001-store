@@ -12,6 +12,7 @@ function renderSidebar(activePage) {
     { section: '游戏管理', items: [
       { key: 'dashboard', icon: '&#128202;', label: '游戏仪表盘', href: '/admin/dashboard' },
       { key: 'orders', icon: '&#128722;', label: '充值订单', href: '/admin/orders' },
+      { key: 'players', icon: '&#128101;', label: '游戏玩家', href: '/admin/players' },
     ]},
     { section: '收款设置', items: [
       { key: 'payment-accounts', icon: '&#128179;', label: '收款账户', href: '/admin/payment-accounts' },

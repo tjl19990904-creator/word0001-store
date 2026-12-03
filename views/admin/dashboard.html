@@ -92,17 +92,20 @@
       ['&#9989;', '已到账金额', money(stats.paidRevenue)],
       ['&#128722;', '充值订单数', stats.totalOrders],
       ['&#128640;', '游戏充值订单', stats.rechargeOrders],
-      ['&#128101;', '玩家数', stats.totalPlayers],
+      ['&#128101;', '玩家数（点击查看）', stats.totalPlayers, '/admin/players'],
       ['&#128197;', '今日充值', money(stats.todayRevenue)],
       ['&#9200;', '今日订单', stats.todayOrders],
       ['&#128142;', '累计到账元宝', Number(stats.totalCoins || 0).toLocaleString()]
-    ].map(([icon, label, value]) => `
-      <div class="stat-card">
+    ].map(([icon, label, value, href]) => {
+      const inner = `
         <div class="stat-icon primary">${icon}</div>
         <div class="stat-label">${label}</div>
         <div class="stat-value">${esc(value)}</div>
-      </div>
-    `).join('');
+      `;
+      return href
+        ? `<a href="${href}" class="stat-card" style="text-decoration:none;color:inherit;cursor:pointer;">${inner}</a>`
+        : `<div class="stat-card">${inner}</div>`;
+    }).join('');
 
     const ordersEl = document.getElementById('recent-orders');
     if (!recentOrders.length) {

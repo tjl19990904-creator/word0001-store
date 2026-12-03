@@ -152,6 +152,39 @@ router.get('/dashboard', requireAuth, (req, res) => {
   });
 });
 
+// ===== Players (游戏玩家) =====
+router.get('/players', requireAuth, (req, res) => {
+  const search = String(req.query.search || '').trim().toLowerCase();
+  let players = db.findAll('players');
+  if (search) {
+    players = players.filter(p =>
+      String(p.username || '').toLowerCase().includes(search) ||
+      String(p.character_class || '').toLowerCase().includes(search)
+    );
+  }
+  players.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const rows = players.map(p => ({
+    id: p.id,
+    username: p.username || '',
+    characterClass: p.character_class || '',
+    level: Number(p.level) || 1,
+    gold: Number(p.gold) || 0,
+    coins: Number(p.coins) || 0,
+    totalRecharged: Number(p.total_recharged) || 0,
+    createdAt: p.created_at || '',
+    updatedAt: p.updated_at || ''
+  }));
+  const summary = {
+    count: rows.length,
+    totalCoins: rows.reduce((sum, p) => sum + p.coins, 0),
+    totalRecharged: rows.reduce((sum, p) => sum + p.totalRecharged, 0)
+  };
+  renderAdmin(res, 'players.html', {
+    players: rows, summary, search: String(req.query.search || '').trim(),
+    pageTitle: '游戏玩家', sessionUserId: req.session.userId
+  });
+});
+
 // ===== Products Management =====
 router.get('/products', requireAuth, (req, res) => {
   const page = parseInt(req.query.page) || 1;

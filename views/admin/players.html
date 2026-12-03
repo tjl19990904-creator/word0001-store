@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>游戏玩家 - 传奇单机版管理后台</title>
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="sidebar"></aside>
+    <div class="admin-main">
+      <div class="admin-topbar">
+        <div class="page-title">游戏玩家</div>
+        <div class="topbar-actions">
+          <div class="admin-user"><div class="admin-avatar">A</div><span>admin</span></div>
+          <a href="/admin/logout" class="btn-admin btn-admin-secondary btn-admin-sm">退出登录</a>
+        </div>
+      </div>
+      <div class="admin-content">
+        <div class="stats-grid" id="player-summary" style="margin-bottom:16px;"></div>
+
+        <div class="admin-card">
+          <div class="admin-card-header"><h3>注册玩家列表</h3></div>
+          <div class="filters-bar">
+            <form method="GET" action="/admin/players" style="display:flex;gap:8px;flex:1;">
+              <input type="text" name="search" placeholder="按玩家名、职业搜索..." value="{{data.search}}" class="search-input">
+              <button type="submit" class="btn-admin btn-admin-secondary btn-admin-sm">搜索</button>
+            </form>
+            <a href="/admin/players" class="btn-admin btn-admin-secondary btn-admin-sm">重置</a>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>玩家名</th><th>职业</th><th>等级</th><th>金币</th>
+                  <th>元宝余额</th><th>累计充值</th><th>注册时间</th>
+                </tr>
+              </thead>
+              <tbody id="players-table"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="/js/admin.js"></script>
+  <script>
+    renderSidebar('players');
+    const players = {{data:json:players}};
+    const summary = {{data:json:summary}};
+    const classNames = { warrior: '战士', mage: '法师', taoist: '道士' };
+    const money = v => '$' + Number(v || 0).toFixed(2);
+    const esc = v => String(v === undefined || v === null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+    document.getElementById('player-summary').innerHTML = `
+      <div class="stat-card">
+        <div class="stat-icon primary">&#128101;</div>
+        <div class="stat-label">注册玩家</div>
+        <div class="stat-value">${summary.count}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon warning">&#128142;</div>
+        <div class="stat-label">玩家元宝总额</div>
+        <div class="stat-value">${Number(summary.totalCoins || 0).toLocaleString()}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon success">&#128176;</div>
+        <div class="stat-label">玩家累计充值</div>
+        <div class="stat-value">${money(summary.totalRecharged)}</div>
+      </div>
+    `;
+
+    const tbody = document.getElementById('players-table');
+    if (!players.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#999;padding:30px;">暂无注册玩家。</td></tr>';
+    } else {
+      tbody.innerHTML = players.map(p => `
+        <tr>
+          <td><strong>${esc(p.username)}</strong></td>
+          <td>${esc(classNames[p.characterClass] || p.characterClass || '—')}</td>
+          <td>Lv.${p.level}</td>
+          <td>${Number(p.gold).toLocaleString()}</td>
+          <td><strong style="color:#8b6b1f;">${Number(p.coins).toLocaleString()}</strong></td>
+          <td>${money(p.totalRecharged)}</td>
+          <td>${new Date(p.createdAt).toLocaleString()}</td>
+        </tr>
+      `).join('');
+    }
+  </script>
+</body>
+</html>

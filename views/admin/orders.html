@@ -57,6 +57,7 @@
                 </tr>
               </thead>
               <tbody id="orders-table"></tbody>
+              <tfoot id="orders-total"></tfoot>
             </table>
           </div>
           <div class="pagination" id="pagination"></div>
@@ -145,6 +146,16 @@
         </tr>
       `).join('');
     }
+
+    // 表格最下方汇总当前页金额（逐笔订单详情保持不变）
+    const pageTotal = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+    document.getElementById('orders-total').innerHTML = `
+      <tr style="background:#f8fafc;font-weight:700;">
+        <td colspan="3" style="text-align:right;">本页合计（${orders.length} 笔）</td>
+        <td>$${pageTotal.toFixed(2)}</td>
+        <td colspan="3"></td>
+      </tr>
+    `;
 
     // Pagination
     const pagEl = document.getElementById('pagination');
