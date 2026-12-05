@@ -381,6 +381,17 @@
       "is_default": 1,
       "sort_order": 0,
       "created_at": "2026-12-03T14:24:50.951Z"
+    },
+    {
+      "id": 8,
+      "name": "ZaloPay（越南）",
+      "type": "zalopay",
+      "status": "inactive",
+      "config": "{\"app_id\":\"\",\"key1\":\"\",\"key2\":\"\",\"endpoint\":\"https://sbgateway.zalopay.vn/api/create\",\"callback_url\":\"https://word0001.com/payment/zalopay/callback\",\"return_url\":\"https://word0001.com/payment/zalopay/return\",\"currency\":\"VND\",\"mode\":\"sandbox\",\"app_user\":\"word0001\"}",
+      "is_default": 0,
+      "sort_order": 1,
+      "created_at": "2026-12-05T18:25:41.845Z",
+      "updated_at": "2026-12-05T18:26:05.944Z"
     }
   ],
   "payment_events": [],
@@ -461,7 +472,7 @@
     "customers": 1,
     "orders": 1,
     "order_items": 1,
-    "payment_accounts": 7,
+    "payment_accounts": 9,
     "payment_events": 0,
     "withdrawal_accounts": 1,
     "shipments": 1,

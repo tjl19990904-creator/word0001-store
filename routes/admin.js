@@ -36,7 +36,7 @@ function normalizePaymentAccountType(value) {
     .flatMap(item => String(item || '').split(','))
     .map(item => item.trim())
     .filter(Boolean);
-  const supported = ['goespays', 'paypal', 'stripe', 'airwallex', 'usdt', 'wise', 'payoneer', 'cashapp', 'alipay', 'wechat', 'bank', 'other'];
+  const supported = ['goespays', 'zalopay', 'paypal', 'stripe', 'airwallex', 'usdt', 'wise', 'payoneer', 'cashapp', 'alipay', 'wechat', 'bank', 'other'];
   return supported.find(type => values.includes(type)) || values[0] || '';
 }
 
@@ -914,7 +914,9 @@ router.post('/payment-accounts/create', requireAuth, (req, res) => {
     airwallex_client_id, airwallex_api_key, airwallex_webhook_secret, airwallex_currency,
     gpay_mode, gpay_currency, gpay_base_url, gpay_create_path, gpay_api_key,
     gpay_merchant_id, gpay_webhook_secret, gpay_signature_header, gpay_auth_header,
-    gpay_auth_scheme, gpay_payment_link, gpay_return_path, gpay_cancel_path
+    gpay_auth_scheme, gpay_payment_link, gpay_return_path, gpay_cancel_path,
+    zp_app_id, zp_key1, zp_key2, zp_endpoint, zp_callback_url, zp_return_url,
+    zp_currency, zp_mode, zp_app_user
   } = req.body;
   const type = normalizePaymentAccountType(typeInput);
 
@@ -1010,6 +1012,18 @@ router.post('/payment-accounts/create', requireAuth, (req, res) => {
       payment_link: gpay_payment_link || '',
       return_path: gpay_return_path || '/payment/goespays/return',
       cancel_path: gpay_cancel_path || '/checkout'
+    };
+  } else if (type === 'zalopay') {
+    config = {
+      app_id: zp_app_id || '',
+      key1: zp_key1 || '',
+      key2: zp_key2 || '',
+      endpoint: zp_endpoint || 'https://sbgateway.zalopay.vn/api/create',
+      callback_url: zp_callback_url || 'https://word0001.com/payment/zalopay/callback',
+      return_url: zp_return_url || 'https://word0001.com/payment/zalopay/return',
+      currency: String(zp_currency || 'VND').toUpperCase(),
+      mode: zp_mode === 'live' ? 'live' : 'sandbox',
+      app_user: zp_app_user || 'word0001'
     };
   } else if (type === 'other') {
     config = { merchant_id: merchant_id || '', api_key: api_key || '', extra: other_config || '' };
@@ -1044,7 +1058,9 @@ router.post('/payment-accounts/:id/update', requireAuth, (req, res) => {
     airwallex_client_id, airwallex_api_key, airwallex_webhook_secret, airwallex_currency,
     gpay_mode, gpay_currency, gpay_base_url, gpay_create_path, gpay_api_key,
     gpay_merchant_id, gpay_webhook_secret, gpay_signature_header, gpay_auth_header,
-    gpay_auth_scheme, gpay_payment_link, gpay_return_path, gpay_cancel_path
+    gpay_auth_scheme, gpay_payment_link, gpay_return_path, gpay_cancel_path,
+    zp_app_id, zp_key1, zp_key2, zp_endpoint, zp_callback_url, zp_return_url,
+    zp_currency, zp_mode, zp_app_user
   } = req.body;
   const type = normalizePaymentAccountType(typeInput);
 
@@ -1140,6 +1156,18 @@ router.post('/payment-accounts/:id/update', requireAuth, (req, res) => {
       payment_link: gpay_payment_link || '',
       return_path: gpay_return_path || '/payment/goespays/return',
       cancel_path: gpay_cancel_path || '/checkout'
+    };
+  } else if (type === 'zalopay') {
+    config = {
+      app_id: zp_app_id || '',
+      key1: zp_key1 || '',
+      key2: zp_key2 || '',
+      endpoint: zp_endpoint || 'https://sbgateway.zalopay.vn/api/create',
+      callback_url: zp_callback_url || 'https://word0001.com/payment/zalopay/callback',
+      return_url: zp_return_url || 'https://word0001.com/payment/zalopay/return',
+      currency: String(zp_currency || 'VND').toUpperCase(),
+      mode: zp_mode === 'live' ? 'live' : 'sandbox',
+      app_user: zp_app_user || 'word0001'
     };
   } else if (type === 'other') {
     config = { merchant_id: merchant_id || '', api_key: api_key || '', extra: other_config || '' };

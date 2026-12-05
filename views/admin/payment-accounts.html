@@ -34,6 +34,7 @@
                 <label>类型 *</label>
                 <select name="type" id="add-type" onchange="toggleConfigFields('add')">
                   <option value="goespays">GOESPAY（优先收款）</option>
+                  <option value="zalopay">ZaloPay（越南）</option>
                   <option value="paypal">PayPal</option>
                   <option value="stripe">Stripe</option>
                   <option value="airwallex">Airwallex（空中云汇）</option>
@@ -508,6 +509,61 @@
               </div>
             </div>
 
+            <!-- ZaloPay Config -->
+            <div id="add-zalopay-config" class="config-section" style="display:none;">
+              <div style="background:#fff7ed; border:1px solid #fdba74; border-radius:8px; padding:10px 12px; margin-bottom:12px; color:#9a3412; font-size:13px;">
+                越南 ZaloPay 收款通道。商户凭证由 ZaloPay 商户后台提供（app_id / key1 / key2），当前为占位账户，凭证为空时不会启用。
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>App ID</label>
+                  <input type="text" name="zp_app_id" placeholder="ZaloPay App ID（正整数）">
+                </div>
+                <div class="form-group">
+                  <label>运行模式</label>
+                  <select name="zp_mode">
+                    <option value="sandbox">沙盒模式（测试）</option>
+                    <option value="live">正式模式（生产）</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Key 1（创建订单签名）</label>
+                  <input type="text" name="zp_key1" placeholder="ZaloPay Key 1">
+                </div>
+                <div class="form-group">
+                  <label>Key 2（回调验签）</label>
+                  <input type="text" name="zp_key2" placeholder="ZaloPay Key 2">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>创建订单接口</label>
+                  <input type="text" name="zp_endpoint" placeholder="https://sbgateway.zalopay.vn/api/create">
+                </div>
+                <div class="form-group">
+                  <label>币种</label>
+                  <select name="zp_currency">
+                    <option value="VND">VND - 越南盾</option>
+                    <option value="USD">USD - 美元</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>回调地址（Callback URL）</label>
+                <input type="text" name="zp_callback_url" placeholder="https://word0001.com/payment/zalopay/callback">
+              </div>
+              <div class="form-group">
+                <label>支付完成返回地址（Return URL）</label>
+                <input type="text" name="zp_return_url" placeholder="https://word0001.com/payment/zalopay/return">
+              </div>
+              <div class="form-group">
+                <label>App User（用户标识）</label>
+                <input type="text" name="zp_app_user" placeholder="word0001">
+              </div>
+            </div>
+
             <!-- Other Config -->
             <div id="add-other-config" class="config-section" style="display:none;">
               <div class="form-row">
@@ -604,6 +660,7 @@
     };
     const typeMap = {
       'goespays': 'GOESPAY（优先收款）',
+      'zalopay': 'ZaloPay（越南）',
       'paypal': 'PayPal',
       'stripe': 'Stripe',
       'airwallex': 'Airwallex（空中云汇）',
@@ -685,6 +742,7 @@
                 <label>类型 *</label>
                 <select name="type" id="edit-type" onchange="toggleEditConfig(this.value)">
                   <option value="goespays" ${acc.type === 'goespays' ? 'selected' : ''}>GOESPAY（优先收款）</option>
+                  <option value="zalopay" ${acc.type === 'zalopay' ? 'selected' : ''}>ZaloPay（越南）</option>
                   <option value="paypal" ${acc.type === 'paypal' ? 'selected' : ''}>PayPal</option>
                   <option value="stripe" ${acc.type === 'stripe' ? 'selected' : ''}>Stripe</option>
                   <option value="airwallex" ${acc.type === 'airwallex' ? 'selected' : ''}>Airwallex（空中云汇）</option>
@@ -1112,6 +1170,60 @@
                   <label>取消返回路径</label>
                   <input type="text" name="gpay_cancel_path" value="${config.cancel_path || '/checkout'}">
                 </div>
+              </div>
+            </div>
+
+            <div id="edit-zalopay" class="edit-config" style="${acc.type === 'zalopay' ? '' : 'display:none;'}">
+              <div style="background:#fff7ed; border:1px solid #fdba74; border-radius:8px; padding:10px 12px; margin-bottom:12px; color:#9a3412; font-size:13px;">
+                越南 ZaloPay 收款通道。凭证留空时不会启用；填入商户提供的 App ID / Key 1 / Key 2 后可将状态改为「启用」。
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>App ID</label>
+                  <input type="text" name="zp_app_id" value="${config.app_id || ''}" placeholder="ZaloPay App ID">
+                </div>
+                <div class="form-group">
+                  <label>运行模式</label>
+                  <select name="zp_mode">
+                    <option value="sandbox" ${config.mode !== 'live' ? 'selected' : ''}>沙盒模式（测试）</option>
+                    <option value="live" ${config.mode === 'live' ? 'selected' : ''}>正式模式（生产）</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Key 1（创建订单签名）</label>
+                  <input type="text" name="zp_key1" value="${config.key1 || ''}" placeholder="ZaloPay Key 1">
+                </div>
+                <div class="form-group">
+                  <label>Key 2（回调验签）</label>
+                  <input type="text" name="zp_key2" value="${config.key2 || ''}" placeholder="ZaloPay Key 2">
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>创建订单接口</label>
+                  <input type="text" name="zp_endpoint" value="${config.endpoint || 'https://sbgateway.zalopay.vn/api/create'}">
+                </div>
+                <div class="form-group">
+                  <label>币种</label>
+                  <select name="zp_currency">
+                    <option value="VND" ${String(config.currency || 'VND').toUpperCase() === 'VND' ? 'selected' : ''}>VND - 越南盾</option>
+                    <option value="USD" ${String(config.currency || '').toUpperCase() === 'USD' ? 'selected' : ''}>USD - 美元</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>回调地址（Callback URL）</label>
+                <input type="text" name="zp_callback_url" value="${config.callback_url || 'https://word0001.com/payment/zalopay/callback'}">
+              </div>
+              <div class="form-group">
+                <label>支付完成返回地址（Return URL）</label>
+                <input type="text" name="zp_return_url" value="${config.return_url || 'https://word0001.com/payment/zalopay/return'}">
+              </div>
+              <div class="form-group">
+                <label>App User（用户标识）</label>
+                <input type="text" name="zp_app_user" value="${config.app_user || 'word0001'}">
               </div>
             </div>
 

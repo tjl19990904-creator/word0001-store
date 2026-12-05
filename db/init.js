@@ -218,7 +218,7 @@ function normalizePaymentAccountType(value) {
     .flatMap(item => String(item || '').split(','))
     .map(item => item.trim())
     .filter(Boolean);
-  const supported = ['goespays', 'paypal', 'stripe', 'airwallex', 'usdt', 'wise', 'payoneer', 'cashapp', 'alipay', 'wechat', 'bank', 'other'];
+  const supported = ['goespays', 'zalopay', 'paypal', 'stripe', 'airwallex', 'usdt', 'wise', 'payoneer', 'cashapp', 'alipay', 'wechat', 'bank', 'other'];
   return supported.find(type => values.includes(type)) || values[0] || '';
 }
 
@@ -394,6 +394,27 @@ function seedData() {
       }),
       is_default: 1,
       sort_order: 0
+    });
+  }
+
+  // ZaloPay (Vietnam) is added as a placeholder collection channel. Credentials
+  // are intentionally empty and the account stays inactive until the merchant
+  // account details are supplied. GOESPAY remains the default.
+  const hasZaloPay = db.payment_accounts.some(account => account.type === 'zalopay');
+  if (!hasZaloPay) {
+    dbWrapper.insert('payment_accounts', {
+      name: 'ZaloPay（越南）',
+      type: 'zalopay',
+      status: 'inactive',
+      config: JSON.stringify({
+        app_id: '', key1: '', key2: '',
+        endpoint: 'https://sbgateway.zalopay.vn/api/create',
+        callback_url: 'https://word0001.com/payment/zalopay/callback',
+        return_url: 'https://word0001.com/payment/zalopay/return',
+        currency: 'VND', mode: 'sandbox', app_user: 'word0001'
+      }),
+      is_default: 0,
+      sort_order: 1
     });
   }
 
