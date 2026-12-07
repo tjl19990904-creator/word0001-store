@@ -106,6 +106,11 @@
 
   function api(path, body) {
     var options = { credentials: 'same-origin', headers: { Accept: 'application/json' } };
+    // 每次请求都带上匿名令牌：会话因服务重启丢失时服务端可自动恢复身份。
+    try {
+      var t = localStorage.getItem('mir-web-anon-token-v1');
+      if (t) options.headers['x-game-token'] = t;
+    } catch (e) { /* storage disabled */ }
     if (body !== undefined) {
       options.method = 'POST';
       options.headers['Content-Type'] = 'application/json';

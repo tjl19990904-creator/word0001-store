@@ -24,6 +24,16 @@ const {
 
 const router = express.Router();
 
+// 会话因服务重启/过期丢失时，用客户端签名令牌自动恢复玩家身份。
+// 保证"请先登录后再充值"这类中断不会再发生；令牌无效则保持未登录。
+router.use(function restorePlayerFromToken(req, res, next) {
+  if (req.session && !req.session.playerId) {
+    const token = String(req.get('x-game-token') || '');
+    if (token) loginWithToken(req, token);
+  }
+  next();
+});
+
 function escapeHtml(value) {
   return String(value === undefined || value === null ? '' : value)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
