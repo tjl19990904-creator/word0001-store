@@ -377,10 +377,11 @@
       "name": "GOESPAY",
       "type": "goespays",
       "status": "active",
-      "config": "{\"mode\":\"link\",\"currency\":\"USD\",\"base_url\":\"\",\"create_path\":\"/v1/payments\",\"api_key\":\"\",\"merchant_id\":\"\",\"webhook_secret\":\"\",\"signature_header\":\"x-goespay-signature\",\"auth_header\":\"Authorization\",\"auth_scheme\":\"Bearer\",\"payment_link\":\"\",\"return_path\":\"/payment/goespays/return\",\"cancel_path\":\"/checkout\"}",
+      "config": "{\"mode\":\"link\",\"currency\":\"USD\",\"base_url\":\"\",\"create_path\":\"/v1/payments\",\"api_key\":\"\",\"merchant_id\":\"\",\"webhook_secret\":\"\",\"signature_header\":\"x-goespay-signature\",\"auth_header\":\"Authorization\",\"auth_scheme\":\"Bearer\",\"payment_link\":\"https://goespay.io/pay/SMPCHZH2\",\"return_path\":\"/payment/goespays/return\",\"cancel_path\":\"/checkout\"}",
       "is_default": 1,
       "sort_order": 0,
-      "created_at": "2026-12-03T14:24:50.951Z"
+      "created_at": "2026-12-03T14:24:50.951Z",
+      "updated_at": "2026-12-07T14:42:16.385Z"
     },
     {
       "id": 8,

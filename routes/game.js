@@ -15,6 +15,7 @@ const bcrypt = require('bcryptjs');
 const db = require('../db/init');
 const renderPage = require('../lib/render');
 const i18n = require('../lib/i18n');
+const gp = require('../lib/goespays');
 const {
   MIN_RECHARGE_CENTS, COINS_PER_DOLLAR, QUICK_AMOUNTS,
   parseAmountToCents, coinsForCents
@@ -208,6 +209,12 @@ router.post('/game/recharge', (req, res) => {
     return res.status(400).json({ success: false, error: '充值请求标识无效。' });
   }
 
+  // GOESPAY link 模式：必须后台已配置支付链接才允许发起充值。
+  const gpConfig = gp.getGoesPayConfig();
+  if (!gp.isConfigured(gpConfig)) {
+    return res.status(503).json({ success: false, error: 'GOESPAY 收款通道尚未配置完成，请联系管理员。' });
+  }
+
   const existing = db.findOne('orders', { recharge_request_id: requestId });
   if (existing) {
     return res.json({
@@ -218,6 +225,7 @@ router.post('/game/recharge', (req, res) => {
       coins: Number(existing.recharge_coins) || 0,
       total: Number(existing.total) || 0,
       status: existing.payment_status,
+      paymentUrl: gpConfig.payment_link || '',
       balance: Number((currentPlayer(req) || {}).coins) || 0
     });
   }
@@ -227,8 +235,10 @@ router.post('/game/recharge', (req, res) => {
   const amount = amountCents / 100;
   const now = new Date();
   const orderNumber = 'RC-' + now.getTime() + '-' + crypto.randomBytes(3).toString('hex').toUpperCase();
-  const transactionId = 'SIM-' + crypto.randomBytes(8).toString('hex').toUpperCase();
+  const gpAccount = gp.getActiveAccount();
+  const transactionId = 'GP-' + crypto.randomBytes(8).toString('hex').toUpperCase();
 
+  // 真实收款：订单先置为待付款，玩家在 GOESPAY 完成支付后由后台确认到账。
   const orderResult = db.insert('orders', {
     order_number: orderNumber,
     customer_id: null,
@@ -237,20 +247,21 @@ router.post('/game/recharge', (req, res) => {
     shipping_address: '', shipping_city: '', shipping_state: '',
     shipping_zip: '', shipping_country: '', shipping_method: '', shipping_cost: 0,
     subtotal: amount, tax: 0, total: amount,
-    status: 'completed', payment_status: 'paid',
-    payment_method: PAY_METHOD_NAMES.card,
-    payment_account_id: null,
-    notes: '传奇单机版游戏内模拟充值，无真实资金划转。',
+    status: 'pending', payment_status: 'pending',
+    payment_method: 'goespays',
+    payment_account_id: gpAccount ? gpAccount.id : null,
+    notes: '传奇单机版游戏内充值 - GOESPAY 收款链接支付，待后台确认到账。',
     transaction_id: transactionId,
-    paid_at: now.toISOString(),
     order_type: 'recharge',
     recharge_request_id: requestId,
     recharge_package_id: 'custom',
     recharge_package_name: '自定义充值',
     recharge_coins: coins,
-    recharge_pay_method: 'card',
+    recharge_pay_method: 'goespays',
     recharge_player_name: playerName,
-    recharge_player_id: player.id
+    recharge_player_id: player.id,
+    goespay_mode: gpConfig.mode || 'link',
+    goespay_reference: orderNumber
   });
 
   db.insert('order_items', {
@@ -261,19 +272,32 @@ router.post('/game/recharge', (req, res) => {
     price: amount, quantity: 1, total: amount
   });
 
-  // 到账：更新玩家元宝与累计充值金额。
-  db.update('players', player.id, {
-    coins: (Number(player.coins) || 0) + coins,
-    total_recharged: (Number(player.total_recharged) || 0) + amount
-  });
-  const updated = db.findOne('players', { id: player.id });
-
   return res.json({
     success: true, duplicate: false,
     orderNumber, packageName: '自定义充值',
-    coins, total: amount, status: 'paid',
-    balance: Number(updated.coins) || 0,
-    totalRecharged: Number(updated.total_recharged) || 0
+    coins, total: amount, status: 'pending',
+    paymentUrl: gpConfig.payment_link || '',
+    balance: Number(player.coins) || 0,
+    totalRecharged: Number(player.total_recharged) || 0
+  });
+});
+
+// 玩家查询单笔游戏充值订单状态（支付完成后前端轮询）
+router.get('/game/recharge/status', (req, res) => {
+  const player = currentPlayer(req);
+  if (!player) return res.status(401).json({ success: false, error: '请先登录。' });
+  const orderNumber = String(req.query.orderNumber || '').trim().slice(0, 80);
+  const order = db.findOne('orders', { order_number: orderNumber });
+  if (!order || Number(order.recharge_player_id) !== Number(player.id)) {
+    return res.status(404).json({ success: false, error: '订单不存在。' });
+  }
+  return res.json({
+    success: true,
+    orderNumber: order.order_number,
+    status: order.payment_status,
+    coins: Number(order.recharge_coins) || 0,
+    credited: order.payment_status === 'paid',
+    balance: Number((currentPlayer(req) || {}).coins) || 0
   });
 });
 

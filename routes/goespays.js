@@ -174,6 +174,9 @@ router.post('/goespays/webhook', (req, res) => {
           payment_failure_at: null,
           payment_failure_source: ''
         });
+        // 游戏充值订单：webhook 确认到账后同步给玩家加元宝（幂等）
+        const { creditRechargeOrder } = require('../lib/recharge-credit');
+        creditRechargeOrder(db.findOne('orders', { id: order.id }));
       }
     } else if (status === 'failed' && order.payment_status !== 'paid') {
       db.update('orders', order.id, {

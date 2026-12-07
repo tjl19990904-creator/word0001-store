@@ -834,6 +834,11 @@ router.post('/orders/:id/payment/mark-paid', requireAuth, (req, res) => {
     payment_failure_at: null,
     payment_failure_source: ''
   });
+
+  // 游戏充值订单：后台确认到账后同步给玩家加元宝（幂等）。
+  const { creditRechargeOrder } = require('../lib/recharge-credit');
+  creditRechargeOrder(db.findOne('orders', { id: order.id }));
+
   return res.redirect('/admin/orders/' + order.id + '?notice=marked_paid');
 });
 

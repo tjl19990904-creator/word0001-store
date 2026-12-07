@@ -106,10 +106,10 @@
       "preview": "Lingots reçus : +{coins}",
       "previewNone": "Lingots reçus : —",
       "belowMin": "Minimum ${min} $",
-      "payCard": "Carte bancaire (simulée)",
-      "note": "Mode démo : ce paiement est simulé. Aucune passerelle réelle n’est appelée et aucun montant n’est débité. Une commande de recharge payée est créée et visible dans l’administration du jeu.",
-      "processing": "Traitement du paiement, veuillez patienter…",
-      "successTitle": "Recharge réussie, lingots crédités",
+      "payCard": "GOESPAY (paiement en ligne)",
+      "note": "Vous serez redirigé vers GOESPAY pour finaliser le paiement. Les lingots sont crédités après confirmation (quelques minutes). Si vous avez déjà payé, cliquez sur « J’ai payé » ci-dessous.",
+      "processing": "Création de votre commande de paiement…",
+      "successTitle": "Commande de paiement créée",
       "orderNo": "N° de commande",
       "amount": "Montant",
       "coinsReceived": "Lingots reçus",
@@ -117,7 +117,12 @@
       "noRecords": "Aucune commande de recharge",
       "paid": "Crédité",
       "resultCoins": "+{coins}",
-      "resultBalance": "{coins}"
+      "resultBalance": "{coins}",
+      "openPayment": "Ouvrir la page de paiement GOESPAY",
+      "paidButton": "J’ai payé, vérifier le statut",
+      "checking": "Vérification du statut…",
+      "awaiting": "Paiement pas encore confirmé. Les lingots seront crédités après vérification. Veuillez réessayer dans un instant.",
+      "confirmed": "Paiement confirmé ! Lingots crédités sur votre compte."
     },
     "lang": {
       "label": "Langue",

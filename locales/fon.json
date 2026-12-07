@@ -106,10 +106,10 @@
       "preview": "Lingot mɛ: +{coins}",
       "previewNone": "Lingot mɛ: —",
       "belowMin": "Dɔn ${min} $",
-      "payCard": "Akwɛ̀kɛ (kpo kpo)",
-      "note": "Azɔ̌n nɛ ɖo kpɔ́n kpo: é nɔ kplé akwɛ̀ kpo. Azɔ̌ngbɛ́nɔ ɖe nɔ yi, akwɛ̀ ɖe nɔ bu. Akwɛ̀ kplé tɔn nɔ nɔ́ kplicate azɔ̌n mɛ.",
-      "processing": "Akwɛ̀ tɔn nɔ xo, mi te…",
-      "successTitle": "Kplé jɛ, lingot lɛ yi",
+      "payCard": "GOESPAY (akwɛ̀ azɔ̌n)",
+      "note": "A na yi GOESPAY mɛ bo su akwɛ̀. Lingot lɛ nɔ yi hwenu e akwɛ̀ tɔn nɔ jɛ. Mi zé « A su akwɛ̀ » finɛ bo kpɔ́n.",
+      "processing": "Wɛ akwɛ̀ zɔ́n tɔn nɔ jɛ…",
+      "successTitle": "Akwɛ̀ zɔ́n nɔ",
       "orderNo": "Akwɛ̀ zɔ́n",
       "amount": "Akwɛ̀",
       "coinsReceived": "Lingot mɛ",
@@ -117,7 +117,12 @@
       "noRecords": "Akwɛ̀ kplé ɖe",
       "paid": "Yi",
       "resultCoins": "+{coins}",
-      "resultBalance": "{coins}"
+      "resultBalance": "{coins}",
+      "openPayment": "Hɛn GOESPAY akwɛ̀ tɔn",
+      "paidButton": "A su akwɛ̀, kpɔ́n",
+      "checking": "Wɛ akwɛ̀ tɔn kpɔ́n…",
+      "awaiting": "Akwɛ̀ tɔn e nɔ jɛ. Lingot lɛ na yi. Mi lɛ kpɔ́n.",
+      "confirmed": "Akwɛ̀ jɛ! Lingot lɛ yi."
     },
     "lang": {
       "label": "Gbè",

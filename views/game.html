@@ -175,12 +175,15 @@
       </div>
       <div id="recharge-step-3" style="display:none;">
         <div class="pay-status">
-          <div class="success-icon">✅</div>
-          <h2 style="margin:0 0 8px;color:var(--green);">{{t:game.recharge.successTitle}}</h2>
+          <div class="success-icon">💳</div>
+          <h2 style="margin:0 0 8px;color:var(--gold);">{{t:game.recharge.successTitle}}</h2>
           <div id="recharge-result" style="font-size:14px;line-height:1.9;"></div>
-          <div class="modal-actions" style="justify-content:center;">
-            <button class="btn btn-primary" id="btn-done-recharge">{{t:game.btn.done}}</button>
+          <div class="modal-actions" style="justify-content:center;flex-wrap:wrap;">
+            <a id="btn-open-payment" class="btn btn-recharge" href="#" target="_blank" rel="noopener" style="display:none;text-decoration:none;">{{t:game.recharge.openPayment}}</a>
+            <button class="btn btn-primary" id="btn-check-payment">{{t:game.recharge.paidButton}}</button>
+            <button class="btn" id="btn-done-recharge">{{t:game.btn.done}}</button>
           </div>
+          <div id="payment-check-msg" style="font-size:13px;color:var(--muted);margin-top:12px;"></div>
         </div>
       </div>
     </div>

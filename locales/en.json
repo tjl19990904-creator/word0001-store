@@ -540,10 +540,10 @@
       "preview": "Ingots received: {coins}",
       "previewNone": "Ingots received: —",
       "belowMin": "Minimum recharge ${min}",
-      "payCard": "Bank Card (simulated)",
-      "note": "Demo mode: this is a simulated payment. No real gateway is called and no money is charged. A paid recharge order is created and can be viewed in the game admin.",
-      "processing": "Processing payment, please wait…",
-      "successTitle": "Recharge successful, ingots credited",
+      "payCard": "GOESPAY (live payment)",
+      "note": "You will be taken to GOESPAY to complete the payment. Ingots are credited after the payment is confirmed (usually within minutes). If you have already paid, click \"I have paid\" below.",
+      "processing": "Creating your payment order…",
+      "successTitle": "Payment order created",
       "orderNo": "Order No.",
       "amount": "Amount",
       "coinsReceived": "Ingots received",
@@ -551,7 +551,12 @@
       "noRecords": "No recharge orders yet",
       "paid": "Credited",
       "resultCoins": "+{coins}",
-      "resultBalance": "{coins}"
+      "resultBalance": "{coins}",
+      "openPayment": "Open GOESPAY payment page",
+      "paidButton": "I have paid, check status",
+      "checking": "Checking payment status…",
+      "awaiting": "Payment not confirmed yet. Your ingots will be added once the payment is verified. Please check again in a moment.",
+      "confirmed": "Payment confirmed! Ingots have been credited to your account."
     },
     "lang": {
       "label": "Language",

@@ -703,6 +703,8 @@
     loadOrders();
   }
   function closeRecharge() { if (!paying) el('recharge-mask').classList.remove('show'); }
+  var lastOrderNumber = null;
+
   function pay() {
     if (paying || !player) return;
     var amount = String(el('recharge-amount').value || '').trim();
@@ -717,19 +719,45 @@
       .then(function (r) {
         paying = false;
         if (!r.data.success) throw new Error(r.data.error || gt('game.toast.network'));
-        player.coins = Number(r.data.balance) || player.coins;
-        player.totalRecharged = Number(r.data.totalRecharged) || player.totalRecharged;
-        render();
+        lastOrderNumber = r.data.orderNumber;
         el('recharge-result').innerHTML = gt('game.recharge.orderNo') + '：<b>' + escapeHtml(r.data.orderNumber) + '</b><br>' +
           gt('game.recharge.amount') + '：<b>$' + Number(r.data.total).toFixed(2) + '</b><br>' +
           gt('game.recharge.coinsReceived') + '：<b style="color:var(--gold);font-size:20px;">+' + Number(r.data.coins) + '</b><br>' +
           gt('game.recharge.balance') + '：<b>' + player.coins + '</b>';
+        var link = el('btn-open-payment');
+        if (r.data.paymentUrl) { link.href = r.data.paymentUrl; link.style.display = 'inline-block'; }
+        else link.style.display = 'none';
+        el('payment-check-msg').textContent = '';
         showStep(3);
-        log(gt('game.log.recharge', { name: '自定义充值', coins: r.data.coins }), 'gold');
-        toast(gt('game.toast.rechargeOk'), 'good');
+        log(gt('game.recharge.successTitle') + '：' + r.data.orderNumber, 'gold');
         loadOrders();
       })
       .catch(function (e) { paying = false; showStep(1); toast(e.message || gt('game.toast.network'), 'bad'); });
+  }
+
+  function checkPayment() {
+    if (!lastOrderNumber) return;
+    var msg = el('payment-check-msg');
+    msg.textContent = gt('game.recharge.checking');
+    api('/game/recharge/status?orderNumber=' + encodeURIComponent(lastOrderNumber))
+      .then(function (r) {
+        if (!r.data.success) { msg.textContent = r.data.error || ''; return; }
+        if (r.data.status === 'paid') {
+          player.coins = Number(r.data.balance) || player.coins;
+          render();
+          msg.style.color = 'var(--green)';
+          msg.textContent = gt('game.recharge.confirmed') + ' +' + Number(r.data.coins);
+          toast(gt('game.toast.rechargeOk'), 'good');
+          loadOrders();
+        } else if (r.data.status === 'failed' || r.data.status === 'cancelled') {
+          msg.style.color = 'var(--red)';
+          msg.textContent = r.data.status;
+        } else {
+          msg.style.color = 'var(--muted)';
+          msg.textContent = gt('game.recharge.awaiting');
+        }
+      })
+      .catch(function () { msg.textContent = gt('game.toast.network'); });
   }
 
   function loadOrders() {
@@ -742,8 +770,9 @@
       host.innerHTML = orders.slice(0, 8).map(function (o) {
         return '<div class="order-item"><div class="oi-main"><b>' + escapeHtml(o.packageName || gt('game.recharge.title')) + '</b><br>' +
           '<span class="oi-time">' + escapeHtml(o.orderNumber) + '</span></div>' +
-          '<div style="text-align:right;"><div>$ ' + Number(o.total).toFixed(2) + '</div>' +
-          '<span class="paid-tag">' + escapeHtml(gt('game.recharge.paid')) + '</span></div></div>';
+            '<div style="text-align:right;"><div>$ ' + Number(o.total).toFixed(2) + '</div>' +
+            '<span class="' + (o.status === 'paid' ? 'paid-tag' : '') + '" style="' + (o.status === 'paid' ? '' : 'color:var(--gold);') + '">' +
+            escapeHtml(o.status === 'paid' ? gt('game.recharge.paid') : (o.status === 'failed' || o.status === 'cancelled' ? o.status : gt('game.recharge.awaiting'))) + '</span></div></div>';
       }).join('');
     }).catch(function () {});
   }
@@ -779,6 +808,7 @@
   el('btn-close-recharge').addEventListener('click', closeRecharge);
   el('btn-cancel-recharge').addEventListener('click', closeRecharge);
   el('btn-pay').addEventListener('click', pay);
+  el('btn-check-payment').addEventListener('click', checkPayment);
   el('btn-done-recharge').addEventListener('click', closeRecharge);
   el('recharge-mask').addEventListener('click', function (e) { if (e.target === el('recharge-mask')) closeRecharge(); });
   el('monster-grid').addEventListener('click', function (e) {
