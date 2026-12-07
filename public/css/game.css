@@ -158,6 +158,15 @@ a { color: var(--gold); }
 .pay-methods { display:flex; gap:9px; margin:16px 0; flex-wrap:wrap; }
 .pay-method { flex:1; min-width:100px; border:1px solid var(--line); background:var(--panel-2); color:var(--text); border-radius:7px; padding:10px; text-align:center; font-size:13px; }
 .pay-method.active { border-color:var(--gold); color:var(--gold); }
+/* Google Pay / Apple Pay 品牌入口样式 */
+.pay-method.pay-google { background:#fff; color:#202124; border-color:#dadce0; font-weight:600; }
+.pay-method.pay-google.active { border-color:#1a73e8; box-shadow:0 0 0 2px rgba(26,115,232,.25); color:#202124; }
+.gpay-mark { color:#4285f4; font-weight:800; font-size:15px; }
+.pay-method.pay-apple { background:#000; color:#fff; border-color:#333; }
+.pay-method.pay-apple.active { border-color:var(--gold); box-shadow:0 0 0 2px rgba(232,200,106,.25); }
+.apple-mark { display:inline-block; width:11px; height:13px; background:#fff; border-radius:2px 2px 3px 3px; vertical-align:-2px; margin-right:2px; }
+.btn-danger { background:#5a1f1f; border-color:#8b3a3a; color:#ffd9d9; }
+.btn:disabled { opacity:.55; cursor:not-allowed; }
 .pay-note { font-size:12px; color:var(--muted); line-height:1.7; background:#0e121b; border-radius:6px; padding:10px 12px; }
 .modal-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:16px; }
 .pay-status { text-align:center; padding:24px 10px; }

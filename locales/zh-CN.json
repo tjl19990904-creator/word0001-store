@@ -558,7 +558,13 @@
       "awaiting": "支付尚未确认。到账后元宝会自动加入你的账户，请稍后再查。",
       "confirmed": "支付已确认，元宝已到账！",
       "zhGuideTitle": "GOESPAY 支付页中文对照（法语 → 中文）",
-      "zhGuideBody": "Paiement=支付 · Crypto Invoice=加密货币发票 · Montant / Amount (XOF)=金额（西非法郎） · Country=国家 · Pay=立即付款 · Veuillez=请…。请在 GOESPAY 页面按发票显示的金额付款，付款完成后回到本页点「我已完成支付」。"
+      "zhGuideBody": "Paiement=支付 · Crypto Invoice=加密货币发票 · Montant / Amount (XOF)=金额（西非法郎） · Country=国家 · Pay=立即付款 · Veuillez=请…。请在 GOESPAY 页面按发票显示的金额付款，付款完成后回到本页点「我已完成支付」。",
+      "cancelPayment": "取消本次支付",
+      "paymentCancelled": "支付已取消。可重新发起充值。",
+      "paymentFailed": "支付未完成或失败，请重新发起。",
+      "reopenPayment": "重新打开支付页面",
+      "duplicateWarn": "请勿重复提交，支付请求正在处理中。",
+      "chooseHint": "选择支付方式后点击确认，将在新窗口打开支付页面（当前游戏页不会离开）。"
     },
     "lang": {
       "label": "语言",

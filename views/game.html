@@ -136,8 +136,11 @@
         <div class="quick-amounts" id="quick-amounts"></div>
         <div class="coin-preview" id="coin-preview">{{t:game.recharge.previewNone}}</div>
         <div class="pay-methods" id="pay-methods">
-          <button class="pay-method active" data-method="applepay"> Apple Pay</button>
-          <button class="pay-method" data-method="card">{{t:game.recharge.payCard}}</button>
+          <button class="pay-method pay-google active" data-method="googlepay" id="method-googlepay">
+            <span class="gpay-mark">G</span> Pay</button>
+          <button class="pay-method pay-apple" data-method="applepay" id="method-applepay">
+            <span class="apple-mark"></span> Apple Pay</button>
+          <button class="pay-method" data-method="card" id="method-card">{{t:game.recharge.payCard}}</button>
         </div>
         <div class="pay-note">{{t:game.recharge.note}}</div>
         <div class="pay-note" style="margin-top:8px;background:#fff8e6;border-color:#e8c86a;color:#7a5b12;">
@@ -163,6 +166,7 @@
           <div class="modal-actions" style="justify-content:center;flex-wrap:wrap;">
             <a id="btn-open-payment" class="btn btn-recharge" href="#" target="_blank" rel="noopener" style="display:none;text-decoration:none;">{{t:game.recharge.openPayment}}</a>
             <button class="btn btn-primary" id="btn-check-payment">{{t:game.recharge.paidButton}}</button>
+            <button class="btn btn-danger" id="btn-cancel-payment" style="display:none;">{{t:game.recharge.cancelPayment}}</button>
             <button class="btn" id="btn-done-recharge">{{t:game.btn.done}}</button>
           </div>
           <div id="payment-check-msg" style="font-size:13px;color:var(--muted);margin-top:12px;"></div>

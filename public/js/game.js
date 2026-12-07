@@ -57,7 +57,7 @@
 
   var player = null;
   var autoTimer = null;
-  var selectedMethod = 'card';
+  var selectedMethod = 'googlepay';
   var paying = false;
   var battleActive = false;
   var saveTimer = null;
@@ -682,11 +682,38 @@
     el('recharge-step-3').style.display = step === 3 ? 'block' : 'none';
     el('modal-title').textContent = step === 3 ? gt('game.recharge.doneTitle') : gt('game.recharge.title');
   }
+  // 支付方式显示条件：Chrome/Android 环境显示 Google Pay，Safari/iOS 显示 Apple Pay，
+  // 银行卡始终显示；三者都指向同一个 GOESPAY 收款入口。
+  function applyPayMethodVisibility() {
+    var ua = navigator.userAgent || '';
+    var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var isSafari = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(ua);
+    var isChrome = /chrome|chromium|crios|android/i.test(ua) && !/edg|opr|fxios/i.test(ua);
+    var gp = el('method-googlepay'), ap = el('method-applepay'), cd = el('method-card');
+    var showGPay = isChrome && !isIOS;
+    var showApple = isIOS || isSafari;
+    if (gp) gp.style.display = showGPay ? '' : 'none';
+    if (ap) ap.style.display = showApple ? '' : 'none';
+    if (cd) cd.style.display = '';
+    // 默认：环境支持 Google Pay 用 Google Pay，否则 Apple Pay，最后银行卡
+    var preferred = showGPay ? 'googlepay' : (showApple ? 'applepay' : 'card');
+    selectMethod(preferred);
+  }
+
+  function selectMethod(method) {
+    selectedMethod = method;
+    var box = el('pay-methods');
+    if (box) box.querySelectorAll('.pay-method').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-method') === method);
+    });
+  }
+
   function openRecharge() {
     if (!player) { toast(gt('game.account.needLogin'), 'bad'); return; }
     stopAuto();
     el('recharge-amount').value = '';
     updateCoinPreview();
+    applyPayMethodVisibility();
     showStep(1);
     el('recharge-mask').classList.add('show');
     loadOrders();
@@ -701,12 +728,18 @@
     var minCents = Math.round(Number(CONFIG.minAmount || 5) * 100);
     if (cents === null) { toast(gt('game.toast.needAmount'), 'bad'); return; }
     if (cents < minCents) { toast(gt('game.toast.belowMin', { min: Number(CONFIG.minAmount || 5).toFixed(2) }), 'bad'); return; }
+    // 防重复提交：处理中直接拦截并提示，同时禁用按钮
+    if (paying) { toast(gt('game.recharge.duplicateWarn'), 'bad'); return; }
     paying = true;
+    var payBtn = el('btn-pay');
+    if (payBtn) { payBtn.disabled = true; payBtn.textContent = gt('game.recharge.processing'); }
     var requestId = 'rcg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+    var method = selectedMethod;
     showStep(2);
-    api('/game/recharge', { amount: amount, payMethod: selectedMethod, requestId: requestId })
+    api('/game/recharge', { amount: amount, payMethod: method, requestId: requestId })
       .then(function (r) {
         paying = false;
+        if (payBtn) { payBtn.disabled = false; payBtn.textContent = gt('game.btn.pay'); }
         if (!r.data.success) throw new Error(r.data.error || gt('game.toast.network'));
         lastOrderNumber = r.data.orderNumber;
         el('recharge-result').innerHTML = gt('game.recharge.orderNo') + '：<b>' + escapeHtml(r.data.orderNumber) + '</b><br>' +
@@ -714,15 +747,46 @@
           gt('game.recharge.coinsReceived') + '：<b style="color:var(--gold);font-size:20px;">+' + Number(r.data.coins) + '</b><br>' +
           gt('game.recharge.balance') + '：<b>' + player.coins + '</b>';
         var link = el('btn-open-payment');
-        if (r.data.paymentUrl) { link.href = r.data.paymentUrl; link.style.display = 'inline-block'; }
-        else link.style.display = 'none';
-        el('payment-check-msg').textContent = '';
+        if (r.data.paymentUrl) {
+          link.href = r.data.paymentUrl;
+          link.style.display = 'inline-block';
+          // 自动在新窗口打开支付页：当前游戏页不离开
+          window.open(r.data.paymentUrl, '_blank', 'noopener');
+        } else link.style.display = 'none';
+        el('payment-check-msg').style.color = 'var(--muted)';
+        el('payment-check-msg').textContent = gt('game.recharge.chooseHint');
+        el('btn-cancel-payment').style.display = 'inline-block';
         showStep(3);
         startPaymentPoll();
-        log(gt('game.recharge.successTitle') + '：' + r.data.orderNumber, 'gold');
+        log(gt('game.recharge.successTitle') + '：' + r.data.orderNumber + '（' + method + '）', 'gold');
         loadOrders();
       })
-      .catch(function (e) { paying = false; showStep(1); toast(e.message || gt('game.toast.network'), 'bad'); });
+      .catch(function (e) {
+        paying = false;
+        if (payBtn) { payBtn.disabled = false; payBtn.textContent = gt('game.btn.pay'); }
+        showStep(1);
+        toast(e.message || gt('game.toast.network'), 'bad');
+      });
+  }
+
+  // 玩家取消未付款订单
+  function cancelPayment() {
+    if (!lastOrderNumber) return;
+    var btn = el('btn-cancel-payment');
+    if (btn) btn.disabled = true;
+    api('/game/recharge/cancel', { orderNumber: lastOrderNumber })
+      .then(function (r) {
+        if (btn) btn.disabled = false;
+        if (!r.data.success) { toast(r.data.error || gt('game.toast.network'), 'bad'); return; }
+        stopPaymentPoll();
+        el('btn-open-payment').style.display = 'none';
+        if (btn) btn.style.display = 'none';
+        var msg = el('payment-check-msg');
+        msg.style.color = 'var(--gold)';
+        msg.textContent = gt('game.recharge.paymentCancelled');
+        loadOrders();
+      })
+      .catch(function () { if (btn) btn.disabled = false; });
   }
 
   var paymentPollTimer = null;
@@ -735,18 +799,32 @@
       .then(function (r) {
         if (!r.data.success) { if (!silent) msg.textContent = r.data.error || ''; return; }
         if (r.data.status === 'paid') {
+          // 成功：停止轮询、更新余额、隐藏取消按钮、提示到账
           stopPaymentPoll();
+          var cancelBtn = el('btn-cancel-payment');
+          if (cancelBtn) cancelBtn.style.display = 'none';
           player.coins = Number(r.data.balance) || player.coins;
           render();
           msg.style.color = 'var(--green)';
           msg.textContent = gt('game.recharge.confirmed') + ' +' + Number(r.data.coins);
           toast(gt('game.toast.rechargeOk'), 'good');
           loadOrders();
-        } else if (r.data.status === 'failed' || r.data.status === 'cancelled') {
+        } else if (r.data.status === 'cancelled') {
+          // 取消：停止轮询、明确提示可重新发起
           stopPaymentPoll();
+          var cb = el('btn-cancel-payment'); if (cb) cb.style.display = 'none';
+          msg.style.color = 'var(--gold)';
+          msg.textContent = gt('game.recharge.paymentCancelled');
+          loadOrders();
+        } else if (r.data.status === 'failed') {
+          // 失败：停止轮询、提示重试，保留重新打开入口
+          stopPaymentPoll();
+          var lb = el('btn-open-payment'); if (lb) lb.textContent = gt('game.recharge.reopenPayment');
           msg.style.color = 'var(--red)';
-          msg.textContent = r.data.status;
+          msg.textContent = gt('game.recharge.paymentFailed');
+          loadOrders();
         } else if (!silent) {
+          // 待确认
           msg.style.color = 'var(--muted)';
           msg.textContent = gt('game.recharge.awaiting');
         }
@@ -792,6 +870,7 @@
   el('btn-cancel-recharge').addEventListener('click', closeRecharge);
   el('btn-pay').addEventListener('click', pay);
   el('btn-check-payment').addEventListener('click', function () { checkPayment(false); });
+  el('btn-cancel-payment').addEventListener('click', cancelPayment);
   el('btn-done-recharge').addEventListener('click', closeRecharge);
   el('recharge-mask').addEventListener('click', function (e) { if (e.target === el('recharge-mask')) closeRecharge(); });
   el('monster-grid').addEventListener('click', function (e) {
@@ -812,8 +891,7 @@
   el('pay-methods').addEventListener('click', function (e) {
     var btn = e.target.closest('[data-method]');
     if (!btn) return;
-    selectedMethod = btn.getAttribute('data-method');
-    el('pay-methods').querySelectorAll('.pay-method').forEach(function (b) { b.classList.toggle('active', b === btn); });
+    selectMethod(btn.getAttribute('data-method'));
   });
 
   /* ---------- 启动 ---------- */

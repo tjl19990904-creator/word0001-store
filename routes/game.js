@@ -370,6 +370,28 @@ router.get('/game/recharge/status', (req, res) => {
 });
 
 // 当前登录玩家的充值记录（按玩家ID，而非可伪造的名字）
+// 玩家主动取消自己的待付款充值订单（未付款时才允许）
+router.post('/game/recharge/cancel', (req, res) => {
+  const player = currentPlayer(req);
+  if (!player) return res.status(401).json({ success: false, error: '请先登录。' });
+  const orderNumber = String((req.body && req.body.orderNumber) || '').trim().slice(0, 80);
+  const order = db.findOne('orders', { order_number: orderNumber });
+  if (!order || Number(order.recharge_player_id) !== Number(player.id)) {
+    return res.status(404).json({ success: false, error: '订单不存在。' });
+  }
+  if (order.payment_status === 'paid') {
+    return res.status(409).json({ success: false, error: '订单已支付，无法取消。' });
+  }
+  if (order.payment_status === 'cancelled') {
+    return res.json({ success: true, orderNumber, status: 'cancelled', already: true });
+  }
+  db.update('orders', order.id, {
+    status: 'cancelled', payment_status: 'cancelled',
+    cancelled_at: new Date().toISOString(), cancel_source: 'player'
+  });
+  return res.json({ success: true, orderNumber, status: 'cancelled' });
+});
+
 router.get('/game/orders', (req, res) => {
   const player = currentPlayer(req);
   if (!player) return res.status(401).json({ success: false, error: '请先登录。' });

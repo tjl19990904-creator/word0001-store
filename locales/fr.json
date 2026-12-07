@@ -124,7 +124,13 @@
       "awaiting": "Paiement pas encore confirmé. Les lingots seront crédités après vérification. Veuillez réessayer dans un instant.",
       "confirmed": "Paiement confirmé ! Lingots crédités sur votre compte.",
       "zhGuideTitle": "Guide chinois de la page GOESPAY",
-      "zhGuideBody": "Paiement=支付 · Crypto Invoice=发票 · Montant=金额 · Country=国家 · Pay=付款。Payez le montant affiché sur GOESPAY, puis cliquez sur « J’ai payé » ici."
+      "zhGuideBody": "Paiement=支付 · Crypto Invoice=发票 · Montant=金额 · Country=国家 · Pay=付款。Payez le montant affiché sur GOESPAY, puis cliquez sur « J’ai payé » ici.",
+      "cancelPayment": "Annuler ce paiement",
+      "paymentCancelled": "Paiement annulé. Vous pouvez recommencer.",
+      "paymentFailed": "Paiement non effectué. Veuillez réessayer.",
+      "reopenPayment": "Rouvrir la page de paiement",
+      "duplicateWarn": "Ne soumettez pas à nouveau — la demande est en cours.",
+      "chooseHint": "Choisissez un moyen de paiement et confirmez. La page s’ouvre dans une nouvelle fenêtre."
     },
     "lang": {
       "label": "Langue",

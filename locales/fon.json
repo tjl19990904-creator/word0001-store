@@ -124,7 +124,13 @@
       "awaiting": "Akwɛ̀ tɔn e nɔ jɛ. Lingot lɛ na yi. Mi lɛ kpɔ́n.",
       "confirmed": "Akwɛ̀ jɛ! Lingot lɛ yi.",
       "zhGuideTitle": "GOESPAY gbè xɔ̀mɛ",
-      "zhGuideBody": "Paiement=akwɛ̀ su · Montant=akwɛ̀ · Country=tɔ · Pay=su. Su akwɛ̀ e GOESPAY nɔ sikɔ́n, bo lɛ yi finɛ bo wlɛ́."
+      "zhGuideBody": "Paiement=akwɛ̀ su · Montant=akwɛ̀ · Country=tɔ · Pay=su. Su akwɛ̀ e GOESPAY nɔ sikɔ́n, bo lɛ yi finɛ bo wlɛ́.",
+      "cancelPayment": "Gbɛ akwɛ̀ tɔn",
+      "paymentCancelled": "Akwɛ̀ gbɛ. Mi lɛ zɔ́n.",
+      "paymentFailed": "Akwɛ̀ tɔn ma jɛ. Mi lɛ gbe.",
+      "reopenPayment": "Vɔ akwɛ̀ tɔn",
+      "duplicateWarn": "Mi ma lɛ su akwɛ̀ — wɛ akwɛ̀ tɔn nɔ yi wɛ.",
+      "chooseHint": "Zé akwɛ̀ gbɛtɔ́ bo gbe. Akwɛ̀ tɔn nɔ hɛn wɛkɛ ɖevɔ mɛ."
     },
     "lang": {
       "label": "Gbè",

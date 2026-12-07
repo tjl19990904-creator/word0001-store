@@ -558,7 +558,13 @@
       "awaiting": "Payment not confirmed yet. Your ingots will be added once the payment is verified. Please check again in a moment.",
       "confirmed": "Payment confirmed! Ingots have been credited to your account.",
       "zhGuideTitle": "GOESPAY page Chinese guide (French → Chinese)",
-      "zhGuideBody": "Paiement=Payment · Crypto Invoice=Crypto invoice · Montant / Amount (XOF)=Amount (West African CFA franc) · Country=Country · Pay=Pay now · Veuillez=Please. Pay the amount shown on GOESPAY, then return here and click \"I have paid\"."
+      "zhGuideBody": "Paiement=Payment · Crypto Invoice=Crypto invoice · Montant / Amount (XOF)=Amount (West African CFA franc) · Country=Country · Pay=Pay now · Veuillez=Please. Pay the amount shown on GOESPAY, then return here and click \"I have paid\".",
+      "cancelPayment": "Cancel this payment",
+      "paymentCancelled": "Payment cancelled. You can start a new recharge.",
+      "paymentFailed": "Payment was not completed. Please try again.",
+      "reopenPayment": "Reopen payment page",
+      "duplicateWarn": "Please do not submit again — the request is being processed.",
+      "chooseHint": "Choose a payment method and confirm. The payment page opens in a new window (this game page stays open)."
     },
     "lang": {
       "label": "Language",
