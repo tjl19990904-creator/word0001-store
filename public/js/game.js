@@ -133,6 +133,7 @@
     render();
     loadOrders();
     startAutoSave();
+    startBalanceSync();
     drawMap();
   }
 
@@ -175,6 +176,30 @@
     saveTimer = setInterval(function () { if (player && !document.hidden) saveProgress(true); }, 5000);
   }
   function stopAutoSave() { if (saveTimer) clearInterval(saveTimer); saveTimer = null; }
+
+  // 余额/累计充值的权威来源是服务端：轮询 /game/me，到账后自动同步显示。
+  var syncTimer = null;
+  function startBalanceSync() {
+    stopBalanceSync();
+    syncTimer = setInterval(function () {
+      if (!player || document.hidden) return;
+      api('/game/me').then(function (r) {
+        if (!r.data.success || !r.data.player) return;
+        var fresh = r.data.player;
+        var coins = Number(fresh.coins) || 0;
+        var total = Number(fresh.totalRecharged) || 0;
+        if (coins !== Number(player.coins) || total !== Number(player.totalRecharged || 0)) {
+          var gained = coins > Number(player.coins);
+          player.coins = coins;
+          player.totalRecharged = total;
+          render();
+          loadOrders();
+          if (gained) toast(gt('game.recharge.confirmed'), 'good');
+        }
+      }).catch(function () {});
+    }, 5000);
+  }
+  function stopBalanceSync() { if (syncTimer) clearInterval(syncTimer); syncTimer = null; }
 
   /* ---------- 像素地图 ---------- */
   function initCanvas() {
@@ -661,7 +686,7 @@
     el('recharge-mask').classList.add('show');
     loadOrders();
   }
-  function closeRecharge() { if (!paying) el('recharge-mask').classList.remove('show'); }
+  function closeRecharge() { if (!paying) { stopPaymentPoll(); el('recharge-mask').classList.remove('show'); } }
   var lastOrderNumber = null;
 
   function pay() {
@@ -688,20 +713,24 @@
         else link.style.display = 'none';
         el('payment-check-msg').textContent = '';
         showStep(3);
+        startPaymentPoll();
         log(gt('game.recharge.successTitle') + '：' + r.data.orderNumber, 'gold');
         loadOrders();
       })
       .catch(function (e) { paying = false; showStep(1); toast(e.message || gt('game.toast.network'), 'bad'); });
   }
 
-  function checkPayment() {
+  var paymentPollTimer = null;
+
+  function checkPayment(silent) {
     if (!lastOrderNumber) return;
     var msg = el('payment-check-msg');
-    msg.textContent = gt('game.recharge.checking');
+    if (!silent) msg.textContent = gt('game.recharge.checking');
     api('/game/recharge/status?orderNumber=' + encodeURIComponent(lastOrderNumber))
       .then(function (r) {
-        if (!r.data.success) { msg.textContent = r.data.error || ''; return; }
+        if (!r.data.success) { if (!silent) msg.textContent = r.data.error || ''; return; }
         if (r.data.status === 'paid') {
+          stopPaymentPoll();
           player.coins = Number(r.data.balance) || player.coins;
           render();
           msg.style.color = 'var(--green)';
@@ -709,15 +738,26 @@
           toast(gt('game.toast.rechargeOk'), 'good');
           loadOrders();
         } else if (r.data.status === 'failed' || r.data.status === 'cancelled') {
+          stopPaymentPoll();
           msg.style.color = 'var(--red)';
           msg.textContent = r.data.status;
-        } else {
+        } else if (!silent) {
           msg.style.color = 'var(--muted)';
           msg.textContent = gt('game.recharge.awaiting');
         }
       })
-      .catch(function () { msg.textContent = gt('game.toast.network'); });
+      .catch(function () { if (!silent) msg.textContent = gt('game.toast.network'); });
   }
+
+  // 支付订单创建后自动轮询到账，后台确认后玩家无需操作即可看到元宝入账。
+  function startPaymentPoll() {
+    stopPaymentPoll();
+    paymentPollTimer = setInterval(function () {
+      if (!lastOrderNumber || document.hidden || !el('recharge-mask').classList.contains('show')) return;
+      checkPayment(true);
+    }, 4000);
+  }
+  function stopPaymentPoll() { if (paymentPollTimer) clearInterval(paymentPollTimer); paymentPollTimer = null; }
 
   function loadOrders() {
     if (!player) return;
@@ -746,7 +786,7 @@
   el('btn-close-recharge').addEventListener('click', closeRecharge);
   el('btn-cancel-recharge').addEventListener('click', closeRecharge);
   el('btn-pay').addEventListener('click', pay);
-  el('btn-check-payment').addEventListener('click', checkPayment);
+  el('btn-check-payment').addEventListener('click', function () { checkPayment(false); });
   el('btn-done-recharge').addEventListener('click', closeRecharge);
   el('recharge-mask').addEventListener('click', function (e) { if (e.target === el('recharge-mask')) closeRecharge(); });
   el('monster-grid').addEventListener('click', function (e) {

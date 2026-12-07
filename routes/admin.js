@@ -10,6 +10,28 @@ const stripe = require('stripe');
 const { getStripeAccount } = require('../lib/stripe-config');
 const ps = require('../lib/payment-status');
 
+// 后台实时数据快照：玩家余额/累计充值 + 订单金额/状态 任一变化都会改变 revision。
+// 仪表盘、玩家列表页面轮询此接口，变化即刷新，保证与玩家充值信息实时一致。
+function getDataRevision() {
+  const players = db.findAll('players').map(p => [
+    p.id, p.username, Number(p.coins) || 0, Number(p.total_recharged) || 0,
+    Number(p.level) || 1, p.updated_at || p.created_at || ''
+  ]);
+  const orders = db.findAll('orders').filter(o => o.order_type === 'recharge').map(o => [
+    o.id, o.order_number, Number(o.total) || 0, o.payment_status,
+    Number(o.recharge_coins) || 0, o.recharge_player_id,
+    o.updated_at || o.created_at || ''
+  ]);
+  return crypto.createHash('sha256')
+    .update(JSON.stringify({ players, orders }))
+    .digest('hex');
+}
+
+router.get('/revision', requireAuth, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.json({ revision: getDataRevision() });
+});
+
 // ===== Auth Middleware =====
 function requireAuth(req, res, next) {
   if (req.session && req.session.userId) {
@@ -127,10 +149,8 @@ router.get('/dashboard', requireAuth, (req, res) => {
     paidRevenue: paidOrders.reduce((sum, order) => sum + (Number(order.total) || 0), 0),
     todayRevenue: allOrders.filter(isToday).reduce((sum, order) => sum + (Number(order.total) || 0), 0),
     todayOrders: allOrders.filter(isToday).length,
-    totalPlayers: new Set(allOrders.map(order =>
-      String(order.recharge_player_name || order.customer_name || order.customer_email || '').trim()
-    ).filter(Boolean)).size,
-    totalCoins: rechargeOrders.reduce((sum, order) => sum + (Number(order.recharge_coins) || 0), 0)
+    totalPlayers: db.findAll('players').length,
+    totalCoins: db.findAll('players').reduce((sum, player) => sum + (Number(player.coins) || 0), 0)
   };
 
   allOrders.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
@@ -148,7 +168,8 @@ router.get('/dashboard', requireAuth, (req, res) => {
   const topPackages = Object.values(packageMap).sort((a, b) => b.revenue - a.revenue).slice(0, 5);
 
   renderAdmin(res, 'dashboard.html', {
-    stats, recentOrders, topPackages, pageTitle: '游戏仪表盘', sessionUserId: req.session.userId
+    stats, recentOrders, topPackages, revision: getDataRevision(),
+    pageTitle: '游戏仪表盘', sessionUserId: req.session.userId
   });
 });
 
@@ -181,6 +202,7 @@ router.get('/players', requireAuth, (req, res) => {
   };
   renderAdmin(res, 'players.html', {
     players: rows, summary, search: String(req.query.search || '').trim(),
+    revision: getDataRevision(),
     pageTitle: '游戏玩家', sessionUserId: req.session.userId
   });
 });

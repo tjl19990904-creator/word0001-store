@@ -47,6 +47,18 @@
   <script src="/js/admin.js"></script>
   <script>
     renderSidebar('players');
+    const pageRevision = '{{data.revision}}';
+    // 充值信息实时同步：数据快照变化即刷新页面
+    window.setInterval(async function () {
+      if (document.hidden) return;
+      try {
+        const response = await fetch('/admin/revision', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+        if (!response.ok) return;
+        const current = await response.json();
+        if (current.revision && current.revision !== pageRevision) window.location.reload();
+      } catch (e) { /* keep current view if the check fails */ }
+    }, 5000);
+
     const players = {{data:json:players}};
     const summary = {{data:json:summary}};
     const classNames = { warrior: '战士', mage: '法师', taoist: '道士' };
