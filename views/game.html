@@ -9,7 +9,7 @@
   <link rel="alternate" hreflang="zh-CN" href="{{altZhUrl}}">
   <link rel="alternate" hreflang="fr" href="{{baseUrl}}/fr/">
   <link rel="alternate" hreflang="fon" href="{{baseUrl}}/fon/">
-  <link rel="stylesheet" href="/css/game.css">
+  <link rel="stylesheet" href="/css/game.css?v={{data.assetVersion}}">
 </head>
 <body>
   <!-- 顶部栏 -->
@@ -181,6 +181,6 @@
     window.I18N = {{data:json:clientDictionary}};
     window.GAME_CONFIG = {{data:json:rechargeConfig}};
   </script>
-  <script src="/js/game.js"></script>
+  <script src="/js/game.js?v={{data.assetVersion}}"></script>
 </body>
 </html>

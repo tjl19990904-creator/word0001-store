@@ -682,22 +682,14 @@
     el('recharge-step-3').style.display = step === 3 ? 'block' : 'none';
     el('modal-title').textContent = step === 3 ? gt('game.recharge.doneTitle') : gt('game.recharge.title');
   }
-  // 支付方式显示条件：Chrome/Android 环境显示 Google Pay，Safari/iOS 显示 Apple Pay，
-  // 银行卡始终显示；三者都指向同一个 GOESPAY 收款入口。
+  // 三种支付方式始终并列展示（Google Pay / Apple Pay / 银行卡），
+  // 都由用户自主选择；默认 Google Pay。三者指向同一个 GOESPAY 收款入口。
   function applyPayMethodVisibility() {
-    var ua = navigator.userAgent || '';
-    var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    var isSafari = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(ua);
-    var isChrome = /chrome|chromium|crios|android/i.test(ua) && !/edg|opr|fxios/i.test(ua);
-    var gp = el('method-googlepay'), ap = el('method-applepay'), cd = el('method-card');
-    var showGPay = isChrome && !isIOS;
-    var showApple = isIOS || isSafari;
-    if (gp) gp.style.display = showGPay ? '' : 'none';
-    if (ap) ap.style.display = showApple ? '' : 'none';
-    if (cd) cd.style.display = '';
-    // 默认：环境支持 Google Pay 用 Google Pay，否则 Apple Pay，最后银行卡
-    var preferred = showGPay ? 'googlepay' : (showApple ? 'applepay' : 'card');
-    selectMethod(preferred);
+    ['method-googlepay', 'method-applepay', 'method-card'].forEach(function (id) {
+      var node = el(id);
+      if (node) node.style.display = '';
+    });
+    selectMethod('googlepay');
   }
 
   function selectMethod(method) {

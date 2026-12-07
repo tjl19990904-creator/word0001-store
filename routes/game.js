@@ -10,6 +10,8 @@
 //   GET  /game/orders       当前登录玩家的充值记录
 // ============================================================================
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('../db/init');
@@ -131,6 +133,14 @@ router.get('/', (req, res) => {
     },
     gameLangLinks,
     baseUrl,
+    // 静态资源版本号：文件变化即改变 URL，避免浏览器缓存旧脚本/样式
+    assetVersion: (function () {
+      try {
+        var js = fs.statSync(path.join(__dirname, '..', 'public', 'js', 'game.js')).mtimeMs;
+        var css = fs.statSync(path.join(__dirname, '..', 'public', 'css', 'game.css')).mtimeMs;
+        return String(Math.floor(js)).slice(-6) + String(Math.floor(css)).slice(-6);
+      } catch (e) { return '1'; }
+    })(),
     pageTitle: i18n.t(locale, 'game.meta.title')
   });
 });
