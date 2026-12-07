@@ -122,7 +122,9 @@
       "paidButton": "A su akwɛ̀, kpɔ́n",
       "checking": "Wɛ akwɛ̀ tɔn kpɔ́n…",
       "awaiting": "Akwɛ̀ tɔn e nɔ jɛ. Lingot lɛ na yi. Mi lɛ kpɔ́n.",
-      "confirmed": "Akwɛ̀ jɛ! Lingot lɛ yi."
+      "confirmed": "Akwɛ̀ jɛ! Lingot lɛ yi.",
+      "zhGuideTitle": "GOESPAY gbè xɔ̀mɛ",
+      "zhGuideBody": "Paiement=akwɛ̀ su · Montant=akwɛ̀ · Country=tɔ · Pay=su. Su akwɛ̀ e GOESPAY nɔ sikɔ́n, bo lɛ yi finɛ bo wlɛ́."
     },
     "lang": {
       "label": "Gbè",

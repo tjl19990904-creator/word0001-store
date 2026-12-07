@@ -556,7 +556,9 @@
       "paidButton": "I have paid, check status",
       "checking": "Checking payment status…",
       "awaiting": "Payment not confirmed yet. Your ingots will be added once the payment is verified. Please check again in a moment.",
-      "confirmed": "Payment confirmed! Ingots have been credited to your account."
+      "confirmed": "Payment confirmed! Ingots have been credited to your account.",
+      "zhGuideTitle": "GOESPAY page Chinese guide (French → Chinese)",
+      "zhGuideBody": "Paiement=Payment · Crypto Invoice=Crypto invoice · Montant / Amount (XOF)=Amount (West African CFA franc) · Country=Country · Pay=Pay now · Veuillez=Please. Pay the amount shown on GOESPAY, then return here and click \"I have paid\"."
     },
     "lang": {
       "label": "Language",

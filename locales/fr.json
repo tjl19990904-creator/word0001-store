@@ -122,7 +122,9 @@
       "paidButton": "J’ai payé, vérifier le statut",
       "checking": "Vérification du statut…",
       "awaiting": "Paiement pas encore confirmé. Les lingots seront crédités après vérification. Veuillez réessayer dans un instant.",
-      "confirmed": "Paiement confirmé ! Lingots crédités sur votre compte."
+      "confirmed": "Paiement confirmé ! Lingots crédités sur votre compte.",
+      "zhGuideTitle": "Guide chinois de la page GOESPAY",
+      "zhGuideBody": "Paiement=支付 · Crypto Invoice=发票 · Montant=金额 · Country=国家 · Pay=付款。Payez le montant affiché sur GOESPAY, puis cliquez sur « J’ai payé » ici."
     },
     "lang": {
       "label": "Langue",
