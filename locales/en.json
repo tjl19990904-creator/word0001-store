@@ -540,8 +540,8 @@
       "preview": "Ingots received: {coins}",
       "previewNone": "Ingots received: —",
       "belowMin": "Minimum recharge ${min}",
-      "payCard": "GOESPAY (live payment)",
-      "note": "You will be taken to GOESPAY to complete the payment. Ingots are credited after the payment is confirmed (usually within minutes). If you have already paid, click \"I have paid\" below.",
+      "payCard": "Bank Card",
+      "note": "Choose Apple Pay or Bank Card and confirm to create a payment order, then you will be taken to GOESPAY to finish payment. Note: the amount shown on the GOESPAY page is the amount to pay — follow that page. Ingots are credited once payment is confirmed.",
       "processing": "Creating your payment order…",
       "successTitle": "Payment order created",
       "orderNo": "Order No.",
@@ -583,7 +583,8 @@
       "welcome": "Welcome, {name}!",
       "needLogin": "Please log in first",
       "saved": "Progress saved",
-      "autosave": "Auto-saved"
+      "autosave": "Auto-saved",
+      "entering": "Entering the game…"
     },
     "classes": {
       "warrior": "Warrior",

@@ -22,7 +22,6 @@
       <span>{{t:game.top.coins}} <b id="top-coins">0</b></span>
     </div>
     <div class="topbar-actions">
-      <button class="btn btn-sm" id="btn-logout" style="display:none;">{{t:game.account.logout}}</button>
       <button class="btn btn-recharge" id="btn-open-recharge" style="display:none;">{{t:game.btn.recharge}}</button>
     </div>
   </header>
@@ -33,33 +32,11 @@
     {{gameLangLinks}}
   </nav>
 
-  <!-- 登录 / 注册面板 -->
-  <div class="login-wrap" id="login-wrap">
-    <div class="login-card">
-      <h2>⚔ {{t:game.account.title}}</h2>
-      <div class="login-tabs">
-        <button class="login-tab active" data-tab="login">{{t:game.account.login}}</button>
-        <button class="login-tab" data-tab="register">{{t:game.account.register}}</button>
-      </div>
-      <div id="login-form">
-        <label>{{t:game.account.username}}</label>
-        <input type="text" id="login-username" autocomplete="username" maxlength="24">
-        <label>{{t:game.account.password}}</label>
-        <input type="password" id="login-password" autocomplete="current-password" maxlength="128">
-        <button class="btn btn-primary btn-block" id="btn-login">{{t:game.account.login}}</button>
-      </div>
-      <div id="register-form" style="display:none;">
-        <label>{{t:game.account.username}}</label>
-        <input type="text" id="reg-username" autocomplete="username" maxlength="24">
-        <label>{{t:game.account.password}}</label>
-        <input type="password" id="reg-password" autocomplete="new-password" maxlength="128">
-        <label>{{t:game.account.confirmPassword}}</label>
-        <input type="password" id="reg-password2" autocomplete="new-password" maxlength="128">
-        <label>{{t:game.account.chooseClass}}</label>
-        <div class="class-grid" id="class-grid"></div>
-        <button class="btn btn-primary btn-block" id="btn-register">{{t:game.account.register}}</button>
-      </div>
-      <div class="login-msg" id="login-msg"></div>
+  <!-- 自动进入提示（免注册） -->
+  <div class="login-wrap" id="boot-wrap">
+    <div class="login-card" style="text-align:center;">
+      <h2>⚔ {{t:game.meta.title}}</h2>
+      <div id="boot-msg" style="color:var(--muted);font-size:13px;">{{t:game.account.entering}}</div>
     </div>
   </div>
 
@@ -159,7 +136,8 @@
         <div class="quick-amounts" id="quick-amounts"></div>
         <div class="coin-preview" id="coin-preview">{{t:game.recharge.previewNone}}</div>
         <div class="pay-methods" id="pay-methods">
-          <button class="pay-method active" data-method="card">{{t:game.recharge.payCard}}</button>
+          <button class="pay-method active" data-method="applepay"> Apple Pay</button>
+          <button class="pay-method" data-method="card">{{t:game.recharge.payCard}}</button>
         </div>
         <div class="pay-note">{{t:game.recharge.note}}</div>
         <div class="modal-actions">

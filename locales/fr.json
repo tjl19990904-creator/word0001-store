@@ -106,8 +106,8 @@
       "preview": "Lingots reçus : +{coins}",
       "previewNone": "Lingots reçus : —",
       "belowMin": "Minimum ${min} $",
-      "payCard": "GOESPAY (paiement en ligne)",
-      "note": "Vous serez redirigé vers GOESPAY pour finaliser le paiement. Les lingots sont crédités après confirmation (quelques minutes). Si vous avez déjà payé, cliquez sur « J’ai payé » ci-dessous.",
+      "payCard": "Carte bancaire",
+      "note": "Choisissez Apple Pay ou Carte bancaire, puis confirmez pour créer une commande et accéder à GOESPAY. Remarque : le montant affiché sur GOESPAY est celui à payer. Les lingots sont crédités après confirmation.",
       "processing": "Création de votre commande de paiement…",
       "successTitle": "Commande de paiement créée",
       "orderNo": "N° de commande",
@@ -149,7 +149,8 @@
       "welcome": "Bienvenue, {name} !",
       "needLogin": "Veuillez d’abord vous connecter",
       "saved": "Progression enregistrée",
-      "autosave": "Enregistré automatiquement"
+      "autosave": "Enregistré automatiquement",
+      "entering": "Connexion au jeu…"
     },
     "classes": {
       "warrior": "Guerrier",

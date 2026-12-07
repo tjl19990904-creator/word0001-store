@@ -56,7 +56,6 @@
   };
 
   var player = null;
-  var selectedClass = 'warrior';
   var autoTimer = null;
   var selectedMethod = 'card';
   var paying = false;
@@ -99,13 +98,6 @@
     while (box.children.length > 80) box.removeChild(box.lastChild);
   }
 
-  function loginMsg(text, kind) {
-    var node = el('login-msg');
-    if (!node) return;
-    node.textContent = text || '';
-    node.className = 'login-msg ' + (kind || '');
-  }
-
   function escapeHtml(value) {
     return String(value === undefined || value === null ? '' : value)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -124,38 +116,24 @@
     });
   }
 
-  /* ---------- 账号 ---------- */
-  function renderClassCards() {
-    var host = el('class-grid');
-    if (!host) return;
-    var ids = ['warrior', 'mage', 'taoist'];
-    host.innerHTML = ids.map(function (id) {
-      var info = CLASS_INFO[id];
-      return '<div class="class-card' + (id === selectedClass ? ' active' : '') + '" data-class="' + id + '">' +
-        '<span class="cls-emoji">' + info.emoji + '</span>' +
-        '<b>' + escapeHtml(gt('game.classes.' + id)) + '</b>' +
-        '<small>' + escapeHtml(gt('game.classes.' + id + 'Desc')) + '</small></div>';
-    }).join('');
+  /* ---------- 匿名免注册账号 ---------- */
+  var TOKEN_KEY = 'mir-web-anon-token-v1';
+
+  function getToken() {
+    try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; }
+  }
+  function setToken(value) {
+    try { localStorage.setItem(TOKEN_KEY, value); } catch (e) { /* storage disabled */ }
   }
 
   function showGame() {
-    el('login-wrap').style.display = 'none';
+    el('boot-wrap').style.display = 'none';
     el('game-layout').style.display = 'grid';
-    el('btn-logout').style.display = 'inline-block';
     el('btn-open-recharge').style.display = 'inline-block';
     render();
     loadOrders();
     startAutoSave();
     drawMap();
-  }
-
-  function showLogin() {
-    el('login-wrap').style.display = 'flex';
-    el('game-layout').style.display = 'none';
-    el('btn-logout').style.display = 'none';
-    el('btn-open-recharge').style.display = 'none';
-    stopAuto();
-    stopAutoSave();
   }
 
   function applyPlayer(data) {
@@ -165,37 +143,18 @@
     log(gt('game.account.welcome', { name: player.username }), 'good');
   }
 
-  function doLogin() {
-    var username = el('login-username').value.trim();
-    var password = el('login-password').value;
-    if (!username || !password) { loginMsg(gt('game.account.errLogin'), 'bad'); return; }
-    api('/game/login', { username: username, password: password })
+  // 自动登录：带本地令牌找服务端恢复玩家；无令牌则自动创建匿名玩家。
+  function autoLogin() {
+    api('/game/anonymous-login', { token: getToken() })
       .then(function (r) {
-        if (!r.data.success) throw new Error(r.data.error || gt('game.account.errLogin'));
+        if (!r.data.success) throw new Error(r.data.error || 'login failed');
+        if (r.data.token) setToken(r.data.token);
         applyPlayer(r.data.player);
       })
-      .catch(function (e) { loginMsg(e.message, 'bad'); });
-  }
-
-  function doRegister() {
-    var username = el('reg-username').value.trim();
-    var password = el('reg-password').value;
-    var password2 = el('reg-password2').value;
-    if (password !== password2) { loginMsg(gt('game.account.errMismatch'), 'bad'); return; }
-    api('/game/register', { username: username, password: password, characterClass: selectedClass })
-      .then(function (r) {
-        if (!r.data.success) throw new Error(r.data.error || gt('game.account.errRegister'));
-        applyPlayer(r.data.player);
-      })
-      .catch(function (e) { loginMsg(e.message, 'bad'); });
-  }
-
-  function doLogout() {
-    api('/game/logout', {}).then(function () {
-      player = null;
-      showLogin();
-      loginMsg('');
-    });
+      .catch(function () {
+        var msg = el('boot-msg');
+        if (msg) msg.textContent = gt('game.toast.network');
+      });
   }
 
   /* ---------- 进度保存 ---------- */
@@ -778,27 +737,6 @@
   }
 
   /* ---------- 事件绑定 ---------- */
-  document.querySelectorAll('.login-tab').forEach(function (tab) {
-    tab.addEventListener('click', function () {
-      document.querySelectorAll('.login-tab').forEach(function (t) { t.classList.toggle('active', t === tab); });
-      var isLogin = tab.getAttribute('data-tab') === 'login';
-      el('login-form').style.display = isLogin ? 'block' : 'none';
-      el('register-form').style.display = isLogin ? 'none' : 'block';
-      loginMsg('');
-    });
-  });
-  el('class-grid').addEventListener('click', function (e) {
-    var card = e.target.closest('[data-class]');
-    if (!card) return;
-    selectedClass = card.getAttribute('data-class');
-    renderClassCards();
-  });
-  el('btn-login').addEventListener('click', doLogin);
-  el('btn-register').addEventListener('click', doRegister);
-  el('btn-logout').addEventListener('click', doLogout);
-  el('login-password').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
-  el('reg-password2').addEventListener('keydown', function (e) { if (e.key === 'Enter') doRegister(); });
-
   el('btn-attack').addEventListener('click', attack);
   el('btn-skill').addEventListener('click', useSkill);
   el('btn-heal').addEventListener('click', heal);
@@ -834,9 +772,8 @@
   });
 
   /* ---------- 启动 ---------- */
-  renderClassCards();
   renderQuickAmounts();
   initCanvas();
   startMovement();
-  api('/game/me').then(function (r) { if (r.data.success && r.data.player) applyPlayer(r.data.player); else showLogin(); }).catch(function () { showLogin(); });
+  autoLogin();
 })();

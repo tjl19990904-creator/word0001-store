@@ -16,6 +16,7 @@ const db = require('../db/init');
 const renderPage = require('../lib/render');
 const i18n = require('../lib/i18n');
 const gp = require('../lib/goespays');
+const gameToken = require('../lib/game-token');
 const {
   MIN_RECHARGE_CENTS, COINS_PER_DOLLAR, QUICK_AMOUNTS,
   parseAmountToCents, coinsForCents
@@ -40,6 +41,36 @@ const CLASSES = {
 function currentPlayer(req) {
   if (!req.session || !req.session.playerId) return null;
   return db.findOne('players', { id: req.session.playerId }) || null;
+}
+
+// 创建一个匿名玩家（免注册）。玩家名随机且唯一，密码为随机串（用户不会用到）。
+function createAnonymousPlayer() {
+  const suffix = crypto.randomBytes(4).toString('hex').toUpperCase();
+  const username = 'Warrior' + suffix;
+  const created = db.insert('players', {
+    username,
+    password_hash: bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 10),
+    character_class: 'warrior',
+    level: 1, exp: 0,
+    hp: 120, max_hp: 120, mp: 20, max_mp: 20,
+    atk: 14, def: 8,
+    gold: 0, coins: 0, total_recharged: 0,
+    equipment: JSON.stringify({ weapon: 0, armor: 0, helmet: 0 }),
+    x: 620, y: 380,
+    monster_id: 'skull', monster_hp: 60,
+    is_anonymous: 1
+  });
+  return db.findOne('players', { id: created.lastInsertRowid });
+}
+
+// 用令牌恢复玩家：校验签名 → 找到玩家 → 写入当前 session。
+function loginWithToken(req, token) {
+  const playerId = gameToken.verify(token);
+  if (!playerId) return null;
+  const player = db.findOne('players', { id: playerId });
+  if (!player) return null;
+  req.session.playerId = player.id;
+  return player;
 }
 
 // 对外输出玩家状态，绝不返回密码哈希。
@@ -146,8 +177,35 @@ router.post('/game/logout', (req, res) => {
   return res.json({ success: true });
 });
 
+// 匿名免注册登录：客户端带上 localStorage 里的签名令牌即可恢复玩家；
+// 令牌无效或首次访问时自动创建一个新的匿名玩家，并签发令牌给用户保存。
+router.post('/game/anonymous-login', (req, res) => {
+  const token = String((req.body && req.body.token) || '');
+  let player = currentPlayer(req);
+  let issued = false;
+
+  if (!player) {
+    player = loginWithToken(req, token);
+    if (!player) { player = createAnonymousPlayer(); issued = true; }
+    req.session.playerId = player.id;
+  }
+
+  res.set('Cache-Control', 'no-store');
+  return res.json({
+    success: true,
+    player: publicPlayer(player),
+    token: gameToken.issue(player.id),
+    issued
+  });
+});
+
 router.get('/game/me', (req, res) => {
-  const player = currentPlayer(req);
+  let player = currentPlayer(req);
+  // 没有会话时，尝试用请求头里的令牌恢复（前端自动登录前的兜底）
+  if (!player) {
+    const token = String(req.get('x-game-token') || '');
+    player = loginWithToken(req, token);
+  }
   res.set('Cache-Control', 'no-store');
   return res.json({ success: true, player: publicPlayer(player) });
 });

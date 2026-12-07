@@ -106,8 +106,8 @@
       "preview": "Lingot mɛ: +{coins}",
       "previewNone": "Lingot mɛ: —",
       "belowMin": "Dɔn ${min} $",
-      "payCard": "GOESPAY (akwɛ̀ azɔ̌n)",
-      "note": "A na yi GOESPAY mɛ bo su akwɛ̀. Lingot lɛ nɔ yi hwenu e akwɛ̀ tɔn nɔ jɛ. Mi zé « A su akwɛ̀ » finɛ bo kpɔ́n.",
+      "payCard": "Akwɛ̀kɛ",
+      "note": "Zé Apple Pay alo akwɛ̀kɛ bo gbejizɛ̀n, a na yi GOESPAY mɛ. Akwɛ̀ e nɔ sikɔ́n finɛ wɛ a dɛn na su. Lingot lɛ nɔ yi hwenu e akwɛ̀ nɔ jɛ.",
       "processing": "Wɛ akwɛ̀ zɔ́n tɔn nɔ jɛ…",
       "successTitle": "Akwɛ̀ zɔ́n nɔ",
       "orderNo": "Akwɛ̀ zɔ́n",
@@ -149,7 +149,8 @@
       "welcome": "Afligba, {name}!",
       "needLogin": "Zé azɔ̌n mɛ wɛ",
       "saved": "Afɔ́nú nɔ",
-      "autosave": "Nɔ kpoɖo"
+      "autosave": "Nɔ kpoɖo",
+      "entering": "Azɔ̌n mɛ wɛ…"
     },
     "classes": {
       "warrior": "Sɔ́jia",
