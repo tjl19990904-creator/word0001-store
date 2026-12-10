@@ -16,6 +16,7 @@ function renderSidebar(activePage) {
     ]},
     { section: '收款设置', items: [
       { key: 'payment-accounts', icon: '&#128179;', label: '收款账户', href: '/admin/payment-accounts' },
+      { key: 'payment-secrets', icon: '&#128273;', label: '支付密钥', href: '/admin/payment-secrets' },
     ]},
     { section: '系统设置', items: [
       { key: 'settings', icon: '&#9881;', label: '游戏设置', href: '/admin/settings' },

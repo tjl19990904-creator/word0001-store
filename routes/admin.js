@@ -1447,6 +1447,40 @@ router.post('/change-password', requireAuth, (req, res) => {
   });
 });
 
+// ===== 支付密钥配置（加密存储，前端不回显明文） =====
+const secretStore = require('../lib/secret-store');
+
+function paymentSecretsView() {
+  const rows = [
+    ['Kkiapay 私钥', secretStore.hasSecret('kkiapay_private_key', 'KKIAPAY_PRIVATE_KEY')],
+    ['Kkiapay Secret Key', secretStore.hasSecret('kkiapay_secret_key', 'KKIAPAY_SECRET_KEY')],
+    ['Stripe Publishable Key', secretStore.hasSecret('stripe_publishable_key', 'STRIPE_PUBLISHABLE_KEY')],
+    ['Stripe Secret Key', secretStore.hasSecret('stripe_secret_key', 'STRIPE_SECRET_KEY')]
+  ];
+  return rows.map(function (r) {
+    return r[0] + '：<span style="color:' + (r[1] ? '#1b6b3a' : '#b00') + ';">' + (r[1] ? '已配置' : '未配置') + '</span>';
+  }).join('<br>');
+}
+
+router.get('/payment-secrets', requireAuth, (req, res) => {
+  renderAdmin(res, 'payment-secrets.html', {
+    pageTitle: '支付密钥配置', sessionUserId: req.session.userId,
+    statusHtml: paymentSecretsView(), savedHtml: ''
+  });
+});
+
+router.post('/payment-secrets', requireAuth, (req, res) => {
+  // 空值=清除；非空=加密保存。明文只在本次请求内存中出现，不写日志。
+  ['kkiapay_private_key', 'kkiapay_secret_key', 'stripe_publishable_key', 'stripe_secret_key'].forEach(function (name) {
+    if (req.body[name] !== undefined) secretStore.saveSecret(name, String(req.body[name]).trim());
+  });
+  renderAdmin(res, 'payment-secrets.html', {
+    pageTitle: '支付密钥配置', sessionUserId: req.session.userId,
+    statusHtml: paymentSecretsView(),
+    savedHtml: '<div style="background:#e8f7ee;border:1px solid #7cbf9a;color:#1b6b3a;padding:10px 14px;border-radius:6px;margin-bottom:14px;">已保存。密钥已加密存储，下次部署后生效。</div>'
+  });
+});
+
 // Helper functions
 function safeParseArr(str) {
   try { 
