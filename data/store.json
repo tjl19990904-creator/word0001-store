@@ -422,7 +422,7 @@
       "type": "goespays",
       "status": "active",
       "config": "{\"mode\":\"link\",\"currency\":\"USD\",\"base_url\":\"\",\"create_path\":\"/v1/payments\",\"api_key\":\"\",\"merchant_id\":\"\",\"webhook_secret\":\"\",\"signature_header\":\"x-goespay-signature\",\"auth_header\":\"Authorization\",\"auth_scheme\":\"Bearer\",\"payment_link\":\"https://goespay.io/pay/SMPCHZH2\",\"return_path\":\"/payment/goespays/return\",\"cancel_path\":\"/checkout\"}",
-      "is_default": 1,
+      "is_default": 0,
       "sort_order": 0,
       "created_at": "2026-12-03T14:24:50.951Z",
       "updated_at": "2026-12-07T17:04:35.587Z"
@@ -444,7 +444,7 @@
       "type": "kkiapay",
       "status": "active",
       "config": "{\"public_key\":\"51ab34fd363e6c3fd543698e38b3c91d0cf81f36\",\"sandbox\":false,\"currency\":\"XOF\",\"webhook_secret\":\"2026\",\"callback_path\":\"/payment/kkiapay/webhook\"}",
-      "is_default": 0,
+      "is_default": 1,
       "sort_order": 2,
       "created_at": "2026-12-10T11:24:08.226Z",
       "updated_at": "2026-12-10T11:53:59.232Z"

@@ -439,12 +439,13 @@ function seedData() {
     });
   }
 
-  // Exactly one default: GOESPAY. Stripe stays configured but inactive.
-  const hasGoesPay = db.payment_accounts.some(account => account.type === 'goespays');
-  if (hasGoesPay) {
+  // 默认收款账户：Kkiapay（足球游戏首选、优先收款）。
+  // 商城充值仍按 type==='goespays' 独立取账户，不受此默认标记影响。
+  const kkiapayExistsForDefault = db.payment_accounts.some(account => account.type === 'kkiapay');
+  if (kkiapayExistsForDefault) {
     let changed = false;
     for (const account of db.payment_accounts) {
-      const shouldBeDefault = account.type === 'goespays';
+      const shouldBeDefault = account.type === 'kkiapay';
       if (Number(account.is_default) !== (shouldBeDefault ? 1 : 0)) {
         account.is_default = shouldBeDefault ? 1 : 0;
         changed = true;
