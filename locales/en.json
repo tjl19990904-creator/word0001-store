@@ -672,7 +672,10 @@
       "failed": "Payment incomplete, please retry",
       "cancelled": "Payment cancelled",
       "check": "Check payment status",
-      "processing": "Creating order…"
+      "processing": "Creating order…",
+      "kkGuideTitle": "Kkiapay payment page guide (French → English)",
+      "kkGuideBody": "Mobile Money=mobile money · Cartes Bancaires=bank card · Wallet=e-wallet · N° de la carte=card number · Exp=expiry · Code=security code · Nom et Prénom(s)=full name · Email=email for receipt · Frais=fees · Veuillez remplir ce champ=please fill this field · Payer=pay now. The popup is provided by Kkiapay and supports French/English only (based on browser language).",
+      "walletUnavailable": "Apple Pay / Google Pay require Stripe to be enabled (add Stripe keys in admin first). Please use Kkiapay for now."
     },
     "lang": {
       "label": "Language"

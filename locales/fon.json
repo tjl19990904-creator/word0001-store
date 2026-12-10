@@ -245,7 +245,10 @@
       "failed": "Akwɛ̀ ma jɛ, lɛ gbe",
       "cancelled": "Akwɛ̀ gbɛ",
       "check": "Kpɔ́n akwɛ̀ tɔn",
-      "processing": "Wɛ akwɛ̀ zɔ́n…"
+      "processing": "Wɛ akwɛ̀ zɔ́n…",
+      "kkGuideTitle": "Kkiapay akwɛ̀ gbɛtɔ́ sɔ́n",
+      "kkGuideBody": "Mobile Money=akwɛ̀ alicityɔn · Cartes Bancaires=akwɛ̀kɛ · Wallet=pɔ́rsɛ · N° de la carte=akwɛ̀kɛ sɔ́n · Exp=ɛ‑ta · Code=gbɛ̀ code · Nom et Prénom(s)=nyikɔ · Email=e-mail · Frais=akwɛ̀ dɔn · Payer=su. Kkiapay wɛ nɔ zɔ́n akwɛ̀ tɔn.",
+      "walletUnavailable": "Apple Pay / Google Pay tɔn ɖo Stripe. Zé Kkiapay dɔn."
     },
     "lang": {
       "label": "Gbè"

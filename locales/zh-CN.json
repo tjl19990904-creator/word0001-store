@@ -672,7 +672,10 @@
       "failed": "支付未完成，请重试",
       "cancelled": "支付已取消",
       "check": "查询支付状态",
-      "processing": "正在创建订单…"
+      "processing": "正在创建订单…",
+      "kkGuideTitle": "Kkiapay 支付界面中文对照（法语 → 中文）",
+      "kkGuideBody": "Mobile Money=手机钱包支付 · Cartes Bancaires=银行卡 · Wallet=电子钱包 · N° de la carte=卡号 · Exp=有效期 · Code=安全码 · Nom et Prénom(s)=姓名 · Email=邮箱（接收收据） · Frais=手续费 · Veuillez remplir ce champ=请填写此项 · Payer=立即支付 ·conditions générales d’utilisation=使用条款。支付弹窗由 Kkiapay 提供，仅支持法语/英语（依浏览器语言自动显示），本对照供参考。",
+      "walletUnavailable": "Apple Pay / Google Pay 需先开通 Stripe 支付通道（商户后台配置密钥后可用）。目前请使用 Kkiapay 充值。"
     },
     "lang": {
       "label": "语言"

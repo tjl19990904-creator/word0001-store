@@ -52,9 +52,15 @@
       <!-- 支付入口：默认 Kkiapay，保留其他方式位置 -->
       <div class="fb-pay-methods">
         <button class="fb-pay active" data-pay="kkiapay">Kkiapay</button>
-        <button class="fb-pay" data-pay="other" disabled title="即将支持">其他方式（预留）</button>
+        <button class="fb-pay pay-apple" data-pay="applepay"> Apple Pay</button>
+        <button class="fb-pay pay-google" data-pay="googlepay">G Pay</button>
+        <button class="fb-pay" data-pay="other" disabled title="即将支持">其他（预留）</button>
       </div>
       <div class="fb-note">{{t:football.recharge.note}}</div>
+      <details class="fb-guide">
+        <summary>{{t:football.recharge.kkGuideTitle}}</summary>
+        <div>{{t:football.recharge.kkGuideBody}}</div>
+      </details>
       <button class="fb-btn primary" id="fb-btn-recharge">{{t:football.recharge.pay}}</button>
       <div id="fb-pay-status" class="fb-pay-status"></div>
     </section>

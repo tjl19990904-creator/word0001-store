@@ -245,7 +245,10 @@
       "failed": "Paiement incomplet, réessayez",
       "cancelled": "Paiement annulé",
       "check": "Vérifier le statut",
-      "processing": "Création de la commande…"
+      "processing": "Création de la commande…",
+      "kkGuideTitle": "Guide de la page de paiement Kkiapay",
+      "kkGuideBody": "Mobile Money=paiement mobile · Cartes Bancaires=carte bancaire · Wallet=portefeuille · N° de la carte=numéro de carte · Exp=expiration · Code=code de sécurité · Nom et Prénom(s)=nom complet · Email=e-mail pour le reçu · Frais=frais · Payer=payer. Le popup est fourni par Kkiapay.",
+      "walletUnavailable": "Apple Pay / Google Pay nécessitent Stripe (configurez les clés dans l’admin). Utilisez Kkiapay pour le moment."
     },
     "lang": {
       "label": "Langue"

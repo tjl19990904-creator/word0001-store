@@ -77,10 +77,19 @@
     });
   }
 
-  var lastOrder = null;
+  var lastOrder = null, payMethod = 'kkiapay';
+  document.querySelectorAll('.fb-pay[data-pay]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.disabled) return;
+      payMethod = b.getAttribute('data-pay');
+      document.querySelectorAll('.fb-pay[data-pay]').forEach(function (x) { x.classList.toggle('active', x === b); });
+    });
+  });
+
   function recharge() {
     var amount = String(el('fb-amount').value || '').trim();
     if (!amount || Number(amount) < 5) { toast(t('football.recharge.min')); return; }
+    if (payMethod !== 'kkiapay') { toast(t('football.recharge.walletUnavailable')); return; }
     var btn = el('fb-btn-recharge'); btn.disabled = true;
     var status = el('fb-pay-status'); status.textContent = t('football.recharge.processing');
     api('/football/recharge', { amount: amount, requestId: 'fb-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9) })

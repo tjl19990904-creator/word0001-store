@@ -36,6 +36,11 @@ body { margin:0; background:#0b1220; color:#e8edf5; font-family:system-ui,-apple
 .fb-pay { flex:1; background:#0e1626; color:#e8edf5; border:1px solid #2a3a58; border-radius:7px; padding:10px; cursor:pointer; }
 .fb-pay.active { border-color:#e0a92a; color:#ffd166; box-shadow:0 0 0 2px rgba(224,169,42,.2); }
 .fb-pay:disabled { opacity:.45; cursor:not-allowed; }
+.fb-pay.pay-apple { background:#000; color:#fff; border-color:#333; }
+.fb-pay.pay-google { background:#fff; color:#202124; border-color:#dadce0; font-weight:500; }
 .fb-note { font-size:12px; color:#8fa3c0; margin-bottom:12px; }
 .fb-pay-status { margin-top:12px; font-size:13px; min-height:18px; }
+.fb-guide { background:#0e1626; border:1px solid #22304a; border-radius:7px; padding:9px 12px; margin-bottom:12px; font-size:12px; color:#9fb0c9; }
+.fb-guide summary { cursor:pointer; color:#7fa8e0; }
+.fb-guide div { margin-top:8px; line-height:1.7; }
 .fb-toast { position:fixed; top:16px; right:16px; background:#1b2740; border:1px solid #35507d; color:#fff; padding:10px 14px; border-radius:8px; font-size:13px; z-index:99; }
