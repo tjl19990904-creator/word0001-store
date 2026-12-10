@@ -614,5 +614,68 @@
       "leaveBattle": "Leave battle",
       "totalRecharged": "Total recharged"
     }
+  },
+  "football": {
+    "meta": {
+      "title": "Football Club Manager"
+    },
+    "title": "Football Club Manager",
+    "subtitle": "Recharge more, build a stronger squad",
+    "squad": "Starting XI",
+    "overall": "Team Rating",
+    "position": "Pos",
+    "attrs": {
+      "shooting": "Shooting",
+      "passing": "Passing",
+      "dribbling": "Dribbling",
+      "defending": "Defending",
+      "physical": "Physical",
+      "speed": "Speed"
+    },
+    "positions": {
+      "GK": "GK",
+      "DF": "DF",
+      "MF": "MF",
+      "FW": "FW"
+    },
+    "names": {
+      "gk": "Keeper",
+      "rb": "Right Back",
+      "cb": "Center Back",
+      "lb": "Left Back",
+      "dm": "Def Mid",
+      "cm": "Center Mid",
+      "am": "Att Mid",
+      "rw": "Right Wing",
+      "st": "Striker",
+      "lw": "Left Wing",
+      "sub": "Sub"
+    },
+    "match": "Simulate Match",
+    "opponent": "Opponent",
+    "result": "Match Result",
+    "win": "Win",
+    "draw": "Draw",
+    "lose": "Loss",
+    "recharge": {
+      "title": "Training Recharge",
+      "balance": "Total Recharged",
+      "coins": "Coins",
+      "min": "Min $5",
+      "amountLabel": "Amount (USD)",
+      "pay": "Confirm Recharge",
+      "rule": "Growth: every recharge raises all squad attributes by brackets (diminishing returns)",
+      "tiers": "Brackets",
+      "note": "Kkiapay charges in XOF, converted at 1 USD = 600 XOF.",
+      "pending": "Order created — complete payment in the Kkiapay window",
+      "success": "Payment successful — your players got stronger!",
+      "failed": "Payment incomplete, please retry",
+      "cancelled": "Payment cancelled",
+      "check": "Check payment status",
+      "processing": "Creating order…"
+    },
+    "lang": {
+      "label": "Language"
+    }
   }
 }

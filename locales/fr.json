@@ -187,5 +187,68 @@
     "zh": "简体中文",
     "fr": "Français",
     "fon": "Fon (Bénin)"
+  },
+  "football": {
+    "meta": {
+      "title": "Gestion de Club de Football"
+    },
+    "title": "Gestion de Club",
+    "subtitle": "Rechargez plus, renforcez votre équipe",
+    "squad": "Onze de départ",
+    "overall": "Note équipe",
+    "position": "Poste",
+    "attrs": {
+      "shooting": "Tir",
+      "passing": "Passe",
+      "dribbling": "Dribble",
+      "defending": "Défense",
+      "physical": "Physical",
+      "speed": "Vitesse"
+    },
+    "positions": {
+      "GK": "GB",
+      "DF": "DEF",
+      "MF": "MIL",
+      "FW": "ATT"
+    },
+    "names": {
+      "gk": "Gardien",
+      "rb": "Latéral D",
+      "cb": "Central",
+      "lb": "Latéral G",
+      "dm": "Mil Déf",
+      "cm": "Mil Central",
+      "am": "Mil Off",
+      "rw": "Ailier D",
+      "st": "Attaquant",
+      "lw": "Ailier G",
+      "sub": "Remplaçant"
+    },
+    "match": "Simuler un match",
+    "opponent": "Adversaire",
+    "result": "Résultat",
+    "win": "Victoire",
+    "draw": "Nul",
+    "lose": "Défaite",
+    "recharge": {
+      "title": "Recharge entraînement",
+      "balance": "Total rechargé",
+      "coins": "Pièces",
+      "min": "Min 5 $",
+      "amountLabel": "Montant (USD)",
+      "pay": "Confirmer",
+      "rule": "Croissance : chaque recharge augmente les attributs par paliers (rendements décroissants)",
+      "tiers": "Paliers",
+      "note": "Kkiapay encaisse en XOF, conversion 1 USD = 600 XOF.",
+      "pending": "Commande créée — finalisez dans la fenêtre Kkiapay",
+      "success": "Paiement réussi — vos joueurs ont progressé !",
+      "failed": "Paiement incomplet, réessayez",
+      "cancelled": "Paiement annulé",
+      "check": "Vérifier le statut",
+      "processing": "Création de la commande…"
+    },
+    "lang": {
+      "label": "Langue"
+    }
   }
 }

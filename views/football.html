@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{t:football.meta.title}}</title>
+  <link rel="canonical" href="{{canonicalUrl}}">
+  <link rel="stylesheet" href="/css/football.css?v={{data.assetVersion}}">
+</head>
+<body>
+  <header class="fb-topbar">
+    <div class="fb-brand">⚽ {{t:football.title}} <small>{{t:football.subtitle}}</small></div>
+    <nav class="fb-lang" aria-label="{{t:football.lang.label}}">{{{data:footballLangLinks}}}</nav>
+  </header>
+
+  <div class="fb-wrap">
+    <section class="fb-card">
+      <div class="fb-card-head">
+        <h2>{{t:football.squad}}</h2>
+        <div class="fb-summary">
+          <span>{{t:football.overall}} <b id="fb-overall">—</b></span>
+          <span>{{t:football.recharge.balance}} <b id="fb-total">—</b></span>
+          <span>{{t:football.recharge.coins}} <b id="fb-coins">—</b></span>
+        </div>
+      </div>
+      <div id="fb-squad" class="fb-squad"></div>
+    </section>
+
+    <section class="fb-card">
+      <h2>{{t:football.match}}</h2>
+      <div class="fb-match-row">
+        <select id="fb-opponent">
+          <option value="local">本地俱乐部 · 42</option>
+          <option value="regional">地区强队 · 58</option>
+          <option value="national">国家队 · 74</option>
+          <option value="continental">洲际豪门 · 90</option>
+        </select>
+        <button class="fb-btn" id="fb-btn-match">{{t:football.match}}</button>
+      </div>
+      <div id="fb-match-result" class="fb-result"></div>
+    </section>
+
+    <section class="fb-card fb-recharge">
+      <h2>{{t:football.recharge.title}}</h2>
+      <div class="fb-rule">{{t:football.recharge.rule}}</div>
+      <div id="fb-tiers" class="fb-tiers"></div>
+      <div class="fb-amount-row">
+        <span>USD $</span>
+        <input type="number" id="fb-amount" min="5" step="0.01" placeholder="5.00">
+        <span id="fb-xof" class="fb-xof">≈ 3000 XOF</span>
+      </div>
+      <!-- 支付入口：默认 Kkiapay，保留其他方式位置 -->
+      <div class="fb-pay-methods">
+        <button class="fb-pay active" data-pay="kkiapay">Kkiapay</button>
+        <button class="fb-pay" data-pay="other" disabled title="即将支持">其他方式（预留）</button>
+      </div>
+      <div class="fb-note">{{t:football.recharge.note}}</div>
+      <button class="fb-btn primary" id="fb-btn-recharge">{{t:football.recharge.pay}}</button>
+      <div id="fb-pay-status" class="fb-pay-status"></div>
+    </section>
+  </div>
+
+  <script>
+    window.I18N = {{data:json:clientDictionary}};
+    window.FOOTBALL_CONFIG = {{data:json:footballConfig}};
+  </script>
+  <script src="https://cdn.kkiapay.me/k.js"></script>
+  <script src="/js/football.js?v={{data.assetVersion}}"></script>
+</body>
+</html>

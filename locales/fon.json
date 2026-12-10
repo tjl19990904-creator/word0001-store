@@ -187,5 +187,68 @@
     "zh": "简体中文",
     "fr": "Français",
     "fon": "Fon (Bénin)"
+  },
+  "football": {
+    "meta": {
+      "title": "Football Klub"
+    },
+    "title": "Football Klub",
+    "subtitle": "Su akwɛ̀, klub lɛ nɔ gblo",
+    "squad": "Sɔ́n tɔn",
+    "overall": "Klub sin hlɛ",
+    "position": "Fi",
+    "attrs": {
+      "shooting": "Tɛnmɛ",
+      "passing": "Hɛn",
+      "dribbling": "Kpɛn",
+      "defending": "Hwlɛn",
+      "physical": "Gbigbɔ",
+      "speed": "Zɔ"
+    },
+    "positions": {
+      "GK": "Gardiɛ̃",
+      "DF": "Dafɛn",
+      "MF": "Milieu",
+      "FW": "Atakɛ"
+    },
+    "names": {
+      "gk": "Gardiɛ̃",
+      "rb": "Kpadonu",
+      "cb": "Dafɛn",
+      "lb": "Kpamyɛ̃",
+      "dm": "Mil Déf",
+      "cm": "Mil Central",
+      "am": "Mil Off",
+      "rw": "Ailier D",
+      "st": "Atakɛ",
+      "lw": "Ailier G",
+      "sub": "Remplaçant"
+    },
+    "match": "Kpɔ̀n akwɛ̀",
+    "opponent": "Kan xɔntɔn",
+    "result": "Kpɔ̀n tɔn",
+    "win": "Jɛ",
+    "draw": "Dɔn",
+    "lose": "Su",
+    "recharge": {
+      "title": "Akwɛ̀ dɔn",
+      "balance": "Akwɛ̀ bɛ",
+      "coins": "Sɛ̀n",
+      "min": "5 dɔla",
+      "amountLabel": "Akwɛ̀ (USD)",
+      "pay": "Gbejizɛ̀n",
+      "rule": "Akwɛ̀ ɖokpo ɖokpo nɔ hɛn sɔ́n lɛ gbloxɔ",
+      "tiers": "Acɛ",
+      "note": "Kkiapay nɔ su XOF, 1 USD = 600 XOF.",
+      "pending": "Akwɛ̀ zɔ́n nɔ — su i Kkiapay mɛ",
+      "success": "Akwɛ̀ jɛ! Sɔ́n lɛ gbloxɔ!",
+      "failed": "Akwɛ̀ ma jɛ, lɛ gbe",
+      "cancelled": "Akwɛ̀ gbɛ",
+      "check": "Kpɔ́n akwɛ̀ tɔn",
+      "processing": "Wɛ akwɛ̀ zɔ́n…"
+    },
+    "lang": {
+      "label": "Gbè"
+    }
   }
 }

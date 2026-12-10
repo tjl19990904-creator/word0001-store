@@ -58,7 +58,7 @@ function normalizePaymentAccountType(value) {
     .flatMap(item => String(item || '').split(','))
     .map(item => item.trim())
     .filter(Boolean);
-  const supported = ['goespays', 'zalopay', 'paypal', 'stripe', 'airwallex', 'usdt', 'wise', 'payoneer', 'cashapp', 'alipay', 'wechat', 'bank', 'other'];
+  const supported = ['goespays', 'kkiapay', 'zalopay', 'paypal', 'stripe', 'airwallex', 'usdt', 'wise', 'payoneer', 'cashapp', 'alipay', 'wechat', 'bank', 'other'];
   return supported.find(type => values.includes(type)) || values[0] || '';
 }
 

@@ -614,5 +614,68 @@
       "leaveBattle": "离开战斗",
       "totalRecharged": "累计充值"
     }
+  },
+  "football": {
+    "meta": {
+      "title": "足球协会经营"
+    },
+    "title": "足球协会经营",
+    "subtitle": "充值越强，球队越强",
+    "squad": "首发阵容",
+    "overall": "球队综合",
+    "position": "位置",
+    "attrs": {
+      "shooting": "射门",
+      "passing": "传球",
+      "dribbling": "盘带",
+      "defending": "防守",
+      "physical": "体力",
+      "speed": "速度"
+    },
+    "positions": {
+      "GK": "门将",
+      "DF": "后卫",
+      "MF": "中场",
+      "FW": "前锋"
+    },
+    "names": {
+      "gk": "门将",
+      "rb": "右后卫",
+      "cb": "中后卫",
+      "lb": "左后卫",
+      "dm": "后腰",
+      "cm": "中前卫",
+      "am": "前腰",
+      "rw": "右边锋",
+      "st": "中锋",
+      "lw": "左边锋",
+      "sub": "替补"
+    },
+    "match": "模拟比赛",
+    "opponent": "对手",
+    "result": "比赛结果",
+    "win": "胜",
+    "draw": "平",
+    "lose": "负",
+    "recharge": {
+      "title": "训练充值",
+      "balance": "累计充值",
+      "coins": "元宝",
+      "min": "最低 $5",
+      "amountLabel": "充值金额（美元）",
+      "pay": "确认充值",
+      "rule": "成长规则：每笔充值按累计金额分段提升全队属性（边际递减）",
+      "tiers": "区间规则",
+      "note": "Kkiapay 以 XOF 收款，按 1 USD = 600 XOF 换算。",
+      "pending": "支付订单已创建，请在 Kkiapay 窗口完成付款",
+      "success": "支付成功，球员能力已提升！",
+      "failed": "支付未完成，请重试",
+      "cancelled": "支付已取消",
+      "check": "查询支付状态",
+      "processing": "正在创建订单…"
+    },
+    "lang": {
+      "label": "语言"
+    }
   }
 }

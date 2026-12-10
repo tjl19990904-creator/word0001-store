@@ -218,7 +218,7 @@ function normalizePaymentAccountType(value) {
     .flatMap(item => String(item || '').split(','))
     .map(item => item.trim())
     .filter(Boolean);
-  const supported = ['goespays', 'zalopay', 'paypal', 'stripe', 'airwallex', 'usdt', 'wise', 'payoneer', 'cashapp', 'alipay', 'wechat', 'bank', 'other'];
+  const supported = ['goespays', 'kkiapay', 'zalopay', 'paypal', 'stripe', 'airwallex', 'usdt', 'wise', 'payoneer', 'cashapp', 'alipay', 'wechat', 'bank', 'other'];
   return supported.find(type => values.includes(type)) || values[0] || '';
 }
 
@@ -415,6 +415,27 @@ function seedData() {
       }),
       is_default: 0,
       sort_order: 1
+    });
+  }
+
+  // Kkiapay（贝宁/西非）作为足球游戏首选收款账户。公开密钥可放配置；
+  // 私钥与 secret 只从环境变量读取，绝不入库。非全局默认，避免影响商城 GOESPAY。
+  const hasKkiapay = db.payment_accounts.some(account => account.type === 'kkiapay');
+  if (!hasKkiapay) {
+    dbWrapper.insert('payment_accounts', {
+      name: 'Kkiapay（足球充值）',
+      type: 'kkiapay',
+      status: 'active',
+      config: JSON.stringify({
+        public_key: '51ab34fd363e6c3fd543698e38b3c91d0cf81f36',
+        sandbox: false,
+        currency: 'XOF',
+        webhook_secret: '',
+        // 私钥 / secretkey / privatekey 由环境变量 KKIAPAY_PRIVATE_KEY / KKIAPAY_SECRET_KEY / KKIAPAY_PUBLIC_KEY 注入
+        callback_path: '/payment/kkiapay/webhook'
+      }),
+      is_default: 0,
+      sort_order: 2
     });
   }
 

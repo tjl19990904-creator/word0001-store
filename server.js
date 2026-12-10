@@ -150,6 +150,8 @@ app.use('/payment', airwallexRoutes);
 app.use('/payment', cashappRoutes);
 app.use('/pay', payRoutes);
 app.use('/account', accountRoutes);
+// 足球协会经营游戏 + Kkiapay 收款
+app.use('/', require('./routes/football'));
 // 游戏页与模拟充值优先于旧商城首页；其余商城路由保留兼容。
 app.use('/', require('./routes/game'));
 app.use('/', storeRoutes);
