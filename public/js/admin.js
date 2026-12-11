@@ -26,7 +26,7 @@ function renderSidebar(activePage) {
 
   let html = `
     <div class="sidebar-header">
-      <div class="logo">足球协会<br><span style="font-size:12px;font-weight:400;">协会管理后台</span></div>
+      <div class="logo">Word0001<br><span style="font-size:12px;font-weight:400;">Word0001 管理后台</span></div>
     </div>
     <nav class="sidebar-nav">
   `;
