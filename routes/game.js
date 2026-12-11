@@ -111,38 +111,11 @@ function publicPlayer(player) {
   };
 }
 
-// 游戏首页
+// 传奇游戏首页已下架：根路径与四种语言前缀统一进入足球协会经营游戏。
+// 传奇的玩家数据与 /game/* 接口保留（不删数据），仅不再作为默认首页。
 router.get('/', (req, res) => {
-  const locale = req.locale || i18n.DEFAULT_LOCALE;
-  const currentPath = String(req.originalUrl || '/').split('?')[0];
-  const baseUrl = i18n.getBaseUrl(req);
-  const links = i18n.localeLinks(baseUrl, currentPath, locale);
-  const gameLangLinks = links.map(link => {
-    const key = link.locale === 'zh-CN' ? 'zh' : link.locale;
-    const href = i18n.pathForLocale(link.locale, '/');
-    return '<a class="lang-link' + (link.active ? ' active' : '') + '" href="' + href + '"' +
-      (link.active ? ' aria-current="page"' : '') + '>' + escapeHtml(i18n.t(locale, 'game.lang.' + key)) + '</a>';
-  }).join('');
-
-  renderPage(res, 'game.html', {
-    rechargeConfig: {
-      minAmount: MIN_RECHARGE_CENTS / 100,
-      coinsPerDollar: COINS_PER_DOLLAR,
-      quickAmounts: QUICK_AMOUNTS,
-      classes: CLASSES
-    },
-    gameLangLinks,
-    baseUrl,
-    // 静态资源版本号：文件变化即改变 URL，避免浏览器缓存旧脚本/样式
-    assetVersion: (function () {
-      try {
-        var js = fs.statSync(path.join(__dirname, '..', 'public', 'js', 'game.js')).mtimeMs;
-        var css = fs.statSync(path.join(__dirname, '..', 'public', 'css', 'game.css')).mtimeMs;
-        return String(Math.floor(js)).slice(-6) + String(Math.floor(css)).slice(-6);
-      } catch (e) { return '1'; }
-    })(),
-    pageTitle: i18n.t(locale, 'game.meta.title')
-  });
+  const prefix = String((req && req.localePrefix) || '');
+  return res.redirect(302, prefix + '/football');
 });
 
 // ---------- 玩家账号 ----------

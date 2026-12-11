@@ -108,6 +108,11 @@ function renderAdmin(res, templateName, data = {}) {
 }
 
 // ===== Login =====
+// /admin 与 /admin/ 直接进入登录页（已登录则进仪表盘），避免 404
+router.get(['/', ''], (req, res) => {
+  return res.redirect(req.session && req.session.userId ? '/admin/dashboard' : '/admin/login');
+});
+
 router.get('/login', (req, res) => {
   if (req.session.userId) {
     return res.redirect('/admin/dashboard');
