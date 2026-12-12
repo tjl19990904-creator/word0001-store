@@ -27,6 +27,10 @@
           <div class="filters-bar">
             <form method="GET" action="/admin/orders" style="display:flex; gap:8px; flex:1;">
               <input type="text" name="search" placeholder="按订单号、邮箱、姓名搜索..." value="{{data.search}}" class="search-input">
+              <select name="order_type" id="order-type-filter" onchange="this.form.submit()">
+                <option value="all">全部订单</option>
+                <option value="recharge">游戏充值订单</option>
+              </select>
               <select name="status" id="status-filter" onchange="this.form.submit()">
                 <option value="all">全部状态</option>
                 <option value="pending">待处理</option>
@@ -76,6 +80,10 @@
     const search = "{{data.search}}";
     const statusFilter = "{{data.status}}";
     const paymentFilter = "{{data.paymentStatus}}";
+    const orderTypeFilter = "{{data.orderType}}";
+    const escHtml = v => String(v === undefined || v === null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
     // 状态翻译映射
     const statusMap = {
@@ -99,6 +107,9 @@
     });
     document.querySelectorAll('select[name="payment_status"] option').forEach(opt => {
       opt.selected = opt.value === paymentFilter;
+    });
+    document.querySelectorAll('select[name="order_type"] option').forEach(opt => {
+      opt.selected = opt.value === orderTypeFilter;
     });
 
     // 汇总卡片：放在订单表格上方，不改动订单行与详情入口。
@@ -136,13 +147,13 @@
     } else {
       tbody.innerHTML = orders.map(o => `
         <tr>
-          <td><strong>${o.order_number}</strong>${o.order_type === 'recharge' ? '<br><span style="font-size:11px;color:#8b6b1f;">游戏充值</span>' : ''}</td>
+          <td><strong>${escHtml(o.order_number)}</strong>${o.order_type === 'recharge' ? '<br><span style="font-size:11px;color:#8b6b1f;">游戏充值</span>' : ''}${o.payment_method ? `<br><span style="font-size:11px;color:#64748b;">渠道：${escHtml(o.payment_method)}</span>` : ''}</td>
           <td>${o.recharge_player_name || o.customer_name || '—'}<br><span style="font-size:12px;color:#64748b;">${o.recharge_package_name || o.customer_email || ''}</span></td>
           <td>${new Date(o.created_at).toLocaleDateString()}</td>
           <td><strong>$${o.total.toFixed(2)}</strong>${o.recharge_coins ? `<br><span style="font-size:11px;color:#8b6b1f;">+${o.recharge_coins} 元宝</span>` : ''}</td>
           <td><span class="badge ${o.status === 'delivered' ? 'badge-success' : o.status === 'shipped' ? 'badge-info' : o.status === 'cancelled' ? 'badge-danger' : 'badge-warning'}">${statusMap[o.status] || o.status}</span></td>
           <td><span class="badge ${o.payment_status === 'paid' ? 'badge-success' : o.payment_status === 'failed' ? 'badge-danger' : o.payment_status === 'refunded' ? 'badge-danger' : 'badge-secondary'}">${payStatusMap[o.payment_status] || o.payment_status}</span></td>
-          <td><a href="/admin/orders/${o.id}" class="action-btn">查看</a></td>
+          <td><a href="/admin/orders/${o.id}" class="action-btn" title="查看订单完整详情">查询详情</a></td>
         </tr>
       `).join('');
     }
@@ -163,6 +174,7 @@
       let html = '';
       for (let i = 1; i <= totalPages; i++) {
         const params = new URLSearchParams();
+        if (orderTypeFilter && orderTypeFilter !== 'all') params.set('order_type', orderTypeFilter);
         if (statusFilter && statusFilter !== 'all') params.set('status', statusFilter);
         if (paymentFilter && paymentFilter !== 'all') params.set('payment_status', paymentFilter);
         if (search) params.set('search', search);
@@ -175,6 +187,7 @@
     // Check every 15 seconds; refresh only when a filtered order or payment
     // state changes. Stripe webhooks remain the source of payment-state updates.
     const pollParams = new URLSearchParams();
+    if (orderTypeFilter && orderTypeFilter !== 'all') pollParams.set('order_type', orderTypeFilter);
     if (statusFilter && statusFilter !== 'all') pollParams.set('status', statusFilter);
     if (paymentFilter && paymentFilter !== 'all') pollParams.set('payment_status', paymentFilter);
     if (search) pollParams.set('search', search);

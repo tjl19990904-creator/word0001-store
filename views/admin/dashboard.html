@@ -102,8 +102,8 @@
     statsGrid.innerHTML = [
       ['&#128176;', '订单总额', money(stats.totalRevenue)],
       ['&#9989;', '已到账金额', money(stats.paidRevenue)],
-      ['&#128722;', '充值订单数', stats.totalOrders],
-      ['&#128640;', '游戏充值订单', stats.rechargeOrders],
+      ['&#128722;', '充值订单数（点击查看）', stats.totalOrders, '/admin/orders'],
+      ['&#128640;', '游戏充值订单（点击查看）', stats.rechargeOrders, '/admin/orders?order_type=recharge'],
       ['&#128101;', '玩家数（点击查看）', stats.totalPlayers, '/admin/players'],
       ['&#128197;', '今日充值', money(stats.todayRevenue)],
       ['&#9200;', '今日订单', stats.todayOrders],
@@ -125,12 +125,12 @@
     } else {
       ordersEl.innerHTML = recentOrders.map(o => `
         <tr>
-          <td><strong>${esc(o.order_number)}</strong>${o.order_type === 'recharge' ? '<br><span style="font-size:11px;color:#8b6b1f;">游戏充值</span>' : ''}</td>
+          <td><strong>${esc(o.order_number)}</strong>${o.order_type === 'recharge' ? '<br><span style="font-size:11px;color:#8b6b1f;">游戏充值</span>' : ''}${o.payment_method ? `<br><span style="font-size:11px;color:#64748b;">渠道：${esc(o.payment_method)}</span>` : ''}</td>
           <td>${esc(o.recharge_player_name || o.customer_name || '—')}<br><span style="font-size:12px;color:#64748b;">${esc(o.customer_email || '')}</span></td>
           <td>${new Date(o.created_at).toLocaleString()}</td>
           <td><strong>${money(o.total)}</strong></td>
           <td><span class="badge ${o.payment_status === 'paid' ? 'badge-success' : o.payment_status === 'failed' ? 'badge-danger' : 'badge-warning'}">${o.payment_status === 'paid' ? '已到账' : o.payment_status === 'failed' ? '失败' : '待到账'}</span></td>
-          <td><a href="/admin/orders/${o.id}" class="action-btn">查看</a></td>
+          <td><a href="/admin/orders/${o.id}" class="action-btn" title="查看订单完整详情">查询详情</a></td>
         </tr>
       `).join('');
     }

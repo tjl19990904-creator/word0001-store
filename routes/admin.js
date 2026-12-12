@@ -650,8 +650,9 @@ router.post('/orders/stripe-restore', requireAuth, (req, res) => {
   });
 });
 
-function getFilteredAdminOrders({ status, paymentStatus, search }) {
+function getFilteredAdminOrders({ status, paymentStatus, search, orderType }) {
   let orders = db.findAll('orders');
+  if (orderType && orderType !== 'all') orders = orders.filter(o => o.order_type === orderType);
   if (status && status !== 'all') orders = orders.filter(o => o.status === status);
   if (paymentStatus && paymentStatus !== 'all') orders = orders.filter(o => o.payment_status === paymentStatus);
   if (search) {
@@ -683,7 +684,8 @@ router.get('/orders', requireAuth, (req, res) => {
   const status = String(req.query.status || 'all');
   const paymentStatus = String(req.query.payment_status || 'all');
   const search = String(req.query.search || '').trim();
-  const allFilteredOrders = getFilteredAdminOrders({ status, paymentStatus, search });
+  const orderType = String(req.query.order_type || 'all');
+  const allFilteredOrders = getFilteredAdminOrders({ status, paymentStatus, search, orderType });
   const total = allFilteredOrders.length;
   const totalPages = Math.ceil(total / perPage);
   const revision = getAdminOrdersRevision(allFilteredOrders);
@@ -705,7 +707,7 @@ router.get('/orders', requireAuth, (req, res) => {
 
   renderAdmin(res, 'orders.html', {
     orders, revision, currentPage: page, totalPages, status, search,
-    paymentStatus, summary,
+    paymentStatus, orderType, summary,
     pageTitle: '充值订单', sessionUserId: req.session.userId
   });
 });
@@ -717,14 +719,19 @@ router.get('/orders/revision', requireAuth, (req, res) => {
   const status = String(req.query.status || 'all');
   const paymentStatus = String(req.query.payment_status || 'all');
   const search = String(req.query.search || '').trim();
-  const orders = getFilteredAdminOrders({ status, paymentStatus, search });
+  const orderType = String(req.query.order_type || 'all');
+  const orders = getFilteredAdminOrders({ status, paymentStatus, search, orderType });
   res.set('Cache-Control', 'no-store');
   return res.json({ revision: getAdminOrdersRevision(orders), count: orders.length });
 });
 
 // Order detail
 router.get('/orders/:id', requireAuth, (req, res) => {
-  const order = db.findOne('orders', { id: parseInt(req.params.id) });
+  const raw = String(req.params.id || '').trim();
+  // 支持数字 id 或订单号（如 FB-... / RC-...）查询详情，便于后台核对支付渠道。
+  const order = /^\d+$/.test(raw)
+    ? db.findOne('orders', { id: parseInt(raw, 10) })
+    : db.findOne('orders', { order_number: raw });
   if (!order) {
     return res.redirect('/admin/orders');
   }
