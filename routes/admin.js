@@ -1559,7 +1559,12 @@ router.get('/system/data-backups', requireAuth, (req, res) => {
       return { name: f, error: 'unreadable' };
     }
   });
-  res.json({ success: true, dir: dataDir, files: list });
+  const heal = db.getSetting('self_heal_20261214_done') || null;
+  const orders = db.findAll('orders').map(o => ({
+    id: o.id, number: o.order_number, created: o.created_at,
+    amount: o.total, status: o.payment_status, recovered: !!o.recovered
+  }));
+  res.json({ success: true, dir: dataDir, files: list, heal, orders });
 });
 
 // ===== 支付密钥配置（加密存储，前端不回显明文） =====
