@@ -1459,6 +1459,34 @@ router.post('/change-password', requireAuth, (req, res) => {
   });
 });
 
+// ===== 诊断：列出持久盘上的数据备份文件（只读，不改动任何数据） =====
+router.get('/system/data-backups', requireAuth, (req, res) => {
+  const dataDir = process.env.DATA_DIR
+    ? path.resolve(process.env.DATA_DIR)
+    : path.join(__dirname, '..', 'data');
+  const files = fs.readdirSync(dataDir).filter(f => f.endsWith('.json'));
+  const list = files.map(f => {
+    const fp = path.join(dataDir, f);
+    try {
+      const stat = fs.statSync(fp);
+      let orderCount = null, format = '';
+      const raw = fs.readFileSync(fp, 'utf8');
+      const parsed = JSON.parse(raw);
+      if (parsed.database && Array.isArray(parsed.database.orders)) {
+        orderCount = parsed.database.orders.length;
+        format = 'full-backup';
+      } else if (Array.isArray(parsed.orders)) {
+        orderCount = parsed.orders.length;
+        format = 'store';
+      }
+      return { name: f, size: stat.size, mtime: stat.mtime.toISOString(), orders: orderCount, format };
+    } catch (e) {
+      return { name: f, error: 'unreadable' };
+    }
+  });
+  res.json({ success: true, dir: dataDir, files: list });
+});
+
 // ===== 支付密钥配置（加密存储，前端不回显明文） =====
 const secretStore = require('../lib/secret-store');
 
