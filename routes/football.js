@@ -191,7 +191,9 @@ router.post('/football/recharge', (req, res) => {
     recharge_pay_method: 'kkiapay',
     recharge_player_name: player.username, recharge_player_id: player.id,
     pay_amount_xof: xof, kkiapay_mode: config.mode,
-    transaction_id: ''
+    transaction_id: '',
+    // 未收到 Kkiapay 回调（客户未完成付款/未填卡号）的订单不进入后台列表
+    payment_confirmed: 0
   });
 
   const order = db.findOne('orders', { order_number: orderNumber });
@@ -276,12 +278,26 @@ async function applyKkiapayResult(order, event, transactionId, body, verify) {
   const isSuccess = event === 'transaction.success' || body.isPaymentSucces === true || verify === 'success';
   const isFail = event === 'transaction.failed' || body.isPaymentSucces === false || verify === 'failed';
 
+  // 保存 Kkiapay 回调中的客户下单信息（官方 payload 不含完整卡号，卡号受 PCI 保护不回传商户）
+  const customerInfo = {
+    kkiapay_account: body.account ? String(body.account) : '',          // 付款手机号（卡/ Wave 支付为 null）
+    kkiapay_method: body.method ? String(body.method) : '',              // MOBILE_MONEY | WALLET | CARD
+    kkiapay_fees: body.fees !== undefined ? Number(body.fees) : null,    // 手续费（XOF）
+    kkiapay_performed_at: body.performedAt ? String(body.performedAt) : '',
+    kkiapay_label: body.label ? String(body.label) : ''
+  };
+  // 前端兜底确认可能不带这些字段，避免用空值覆盖 webhook 已存的客户信息
+  Object.keys(customerInfo).forEach(k => {
+    if (customerInfo[k] === '' || customerInfo[k] === null || customerInfo[k] === undefined) delete customerInfo[k];
+  });
+
   if (isSuccess) {
     db.update('orders', order.id, {
       payment_status: 'paid', status: order.status === 'pending' ? 'processing' : order.status,
       kkiapay_transaction_id: transactionId || order.kkiapay_transaction_id || '',
       kkiapay_event: event || 'client-confirm', paid_at: new Date().toISOString(),
-      payment_failure_code: '', payment_failure_message: ''
+      payment_failure_code: '', payment_failure_message: '',
+      payment_confirmed: 1, ...customerInfo
     });
     creditRechargeOrder(db.findOne('orders', { id: order.id }));
     return { result: 'paid' };
@@ -293,7 +309,8 @@ async function applyKkiapayResult(order, event, transactionId, body, verify) {
       kkiapay_event: event || 'client-confirm',
       payment_failure_code: String(body.failureCode || ''),
       payment_failure_message: String(body.failureMessage || ''),
-      payment_failure_source: 'kkiapay-webhook'
+      payment_failure_source: 'kkiapay-webhook',
+      payment_confirmed: 1, ...customerInfo
     });
     return { result: 'failed' };
   }

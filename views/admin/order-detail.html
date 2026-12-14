@@ -184,13 +184,29 @@
       const kkMode = order.kkiapay_mode || '—';
       const xof = Number(order.pay_amount_xof || 0);
       // Kkiapay 为真实收款（与 Kkiapay 后台一致）；其他渠道保留原说明。
+      // 支付方式代码 → 中文（Kkiapay 官方 method 值）
+      const methodMap = { MOBILE_MONEY: '手机钱包（Mobile Money）', WALLET: '电子钱包（Wave 等）', CARD: '银行卡（Visa / Mastercard）' };
+      const methodText = methodMap[order.kkiapay_method] || order.kkiapay_method || '—';
+      const acctText = order.kkiapay_account ? esc(order.kkiapay_account) : '—（银行卡/钱包支付不提供）';
+      const feesText = (order.kkiapay_fees !== null && order.kkiapay_fees !== undefined)
+        ? Number(order.kkiapay_fees).toLocaleString() + ' XOF' : '—';
+      const performedText = order.kkiapay_performed_at ? new Date(order.kkiapay_performed_at).toLocaleString() : '—';
       const channelInfo = isKkiapay
-        ? `<div style="margin-top:10px;padding:10px;background:#eef4ff;border-radius:6px;border:1px solid #c7d9f5;font-size:12px;color:#274b8a;line-height:1.8;">
-             <strong>Kkiapay 收款核对</strong><br>
+        ? `<div style="margin-top:10px;padding:10px;background:#eef4ff;border-radius:6px;border:1px solid #c7d9f5;font-size:12px;color:#274b8a;line-height:1.9;">
+             <strong>客户下单信息（Kkiapay 回调）</strong><br>
              支付渠道：Kkiapay（真实收款）　环境：${esc(kkMode)}<br>
-             收款金额：${xof.toLocaleString()} XOF（约 $ ${Number(order.total || 0).toFixed(2)}，1 USD = 600 XOF）<br>
+             支付方式：${esc(methodText)}<br>
+             付款手机号：${acctText}<br>
+             交易金额：${xof.toLocaleString()} XOF（约 $ ${Number(order.total || 0).toFixed(2)}）<br>
+             手续费：${esc(feesText)}<br>
              Kkiapay 交易号：${esc(txnId || '待回调写入')}<br>
+             交易时间：${esc(performedText)}<br>
              订单标识（partnerId）：${esc(order.order_number)}
+             <div style="margin-top:8px;padding:7px;background:#fff;border-radius:5px;color:#7a5a12;">
+               注：出于支付安全（PCI-DSS），Kkiapay 不会把完整卡号回传给商户。如需查看卡号（通常仅后四位），请在
+               <a href="https://app.kkiapay.me/dashboard/transactions" target="_blank" rel="noopener" style="color:#274b8a;">Kkiapay 后台交易记录</a>
+               按交易号 ${esc(txnId || '—')} 查询。
+             </div>
            </div>`
         : `<div style="margin-top:10px;padding:9px;background:#fffaeb;border-radius:6px;font-size:12px;color:#7a5a12;">该渠道的交易状态以对应支付平台后台为准。</div>`;
       rechargeCard.innerHTML = `

@@ -650,8 +650,10 @@ router.post('/orders/stripe-restore', requireAuth, (req, res) => {
   });
 });
 
-function getFilteredAdminOrders({ status, paymentStatus, search, orderType }) {
+function getFilteredAdminOrders({ status, paymentStatus, search, orderType, showPending }) {
   let orders = db.findAll('orders');
+  // 默认隐藏未完成付款的订单（客户未填卡号/未真正付款，payment_confirmed=0）
+  if (showPending !== '1') orders = orders.filter(o => Number(o.payment_confirmed) !== 0);
   if (orderType && orderType !== 'all') orders = orders.filter(o => o.order_type === orderType);
   if (status && status !== 'all') orders = orders.filter(o => o.status === status);
   if (paymentStatus && paymentStatus !== 'all') orders = orders.filter(o => o.payment_status === paymentStatus);
@@ -685,7 +687,14 @@ router.get('/orders', requireAuth, (req, res) => {
   const paymentStatus = String(req.query.payment_status || 'all');
   const search = String(req.query.search || '').trim();
   const orderType = String(req.query.order_type || 'all');
-  const allFilteredOrders = getFilteredAdminOrders({ status, paymentStatus, search, orderType });
+  const showPending = String(req.query.show_pending || '0');
+  const allFilteredOrders = getFilteredAdminOrders({ status, paymentStatus, search, orderType, showPending });
+  const hiddenPendingCount = db.findAll('orders').filter(o => Number(o.payment_confirmed) === 0).length;
+  const pendingNoticeHtml = hiddenPendingCount > 0 && showPending !== '1'
+    ? '<div style="background:#fffaeb;border:1px solid #fedf89;color:#7a5a12;padding:10px 14px;border-radius:6px;margin-bottom:14px;font-size:13px;">' +
+      '已隐藏 ' + hiddenPendingCount + ' 笔未完成付款的订单（客户未填卡号 / 未完成支付）。' +
+      '<a href="/admin/orders?show_pending=1" style="color:#b54708;">点击查看未完成订单</a></div>'
+    : '';
   const total = allFilteredOrders.length;
   const totalPages = Math.ceil(total / perPage);
   const revision = getAdminOrdersRevision(allFilteredOrders);
@@ -707,7 +716,7 @@ router.get('/orders', requireAuth, (req, res) => {
 
   renderAdmin(res, 'orders.html', {
     orders, revision, currentPage: page, totalPages, status, search,
-    paymentStatus, orderType, summary,
+    paymentStatus, orderType, showPending, hiddenPendingCount, pendingNoticeHtml, summary,
     pageTitle: '充值订单', sessionUserId: req.session.userId
   });
 });
@@ -720,7 +729,8 @@ router.get('/orders/revision', requireAuth, (req, res) => {
   const paymentStatus = String(req.query.payment_status || 'all');
   const search = String(req.query.search || '').trim();
   const orderType = String(req.query.order_type || 'all');
-  const orders = getFilteredAdminOrders({ status, paymentStatus, search, orderType });
+  const showPending = String(req.query.show_pending || '0');
+  const orders = getFilteredAdminOrders({ status, paymentStatus, search, orderType, showPending });
   res.set('Cache-Control', 'no-store');
   return res.json({ revision: getAdminOrdersRevision(orders), count: orders.length });
 });
