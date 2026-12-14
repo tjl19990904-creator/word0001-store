@@ -33,6 +33,12 @@
                 <option value="all">全部订单</option>
                 <option value="recharge">游戏充值订单</option>
               </select>
+              <select name="method" id="method-filter" onchange="this.form.submit()">
+                <option value="all">全部渠道</option>
+                <option value="kkiapay">Kkiapay</option>
+                <option value="goespays">GOESPAY</option>
+                <option value="stripe">Stripe</option>
+              </select>
               <select name="status" id="status-filter" onchange="this.form.submit()">
                 <option value="all">全部状态</option>
                 <option value="pending">待处理</option>
@@ -83,7 +89,7 @@
     const statusFilter = "{{data.status}}";
     const paymentFilter = "{{data.paymentStatus}}";
     const orderTypeFilter = "{{data.orderType}}";
-    const showPending = "{{data.showPending}}";
+    const methodFilter = "{{data.method}}";
     const escHtml = v => String(v === undefined || v === null ? '' : v)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -113,6 +119,9 @@
     });
     document.querySelectorAll('select[name="order_type"] option').forEach(opt => {
       opt.selected = opt.value === orderTypeFilter;
+    });
+    document.querySelectorAll('select[name="method"] option').forEach(opt => {
+      opt.selected = opt.value === methodFilter;
     });
 
     // 汇总卡片：放在订单表格上方，不改动订单行与详情入口。
@@ -177,7 +186,7 @@
       let html = '';
       for (let i = 1; i <= totalPages; i++) {
         const params = new URLSearchParams();
-        if (showPending === '1') params.set('show_pending', '1');
+        if (methodFilter && methodFilter !== 'all') params.set('method', methodFilter);
         if (orderTypeFilter && orderTypeFilter !== 'all') params.set('order_type', orderTypeFilter);
         if (statusFilter && statusFilter !== 'all') params.set('status', statusFilter);
         if (paymentFilter && paymentFilter !== 'all') params.set('payment_status', paymentFilter);
@@ -191,7 +200,7 @@
     // Check every 15 seconds; refresh only when a filtered order or payment
     // state changes. Stripe webhooks remain the source of payment-state updates.
     const pollParams = new URLSearchParams();
-    if (showPending === '1') pollParams.set('show_pending', '1');
+    if (methodFilter && methodFilter !== 'all') pollParams.set('method', methodFilter);
     if (orderTypeFilter && orderTypeFilter !== 'all') pollParams.set('order_type', orderTypeFilter);
     if (statusFilter && statusFilter !== 'all') pollParams.set('status', statusFilter);
     if (paymentFilter && paymentFilter !== 'all') pollParams.set('payment_status', paymentFilter);
