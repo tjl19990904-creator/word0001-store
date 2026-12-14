@@ -1459,6 +1459,64 @@ router.post('/change-password', requireAuth, (req, res) => {
   });
 });
 
+// ===== 一次性恢复：补回被误覆盖的 11 笔订单（幂等、需确认串） =====
+// 仅在订单号不存在时插入；已存在则跳过，绝不修改或删除现有订单。
+const RECOVER_ORDERS = [
+  { id: 3, order_number: 'FB-1797039983619-6D9104', amount: 5555, method: 'kkiapay', type: 'recharge', payment_status: 'pending', created_at: '2026-12-12T01:46:23.619Z' },
+  { id: 4, order_number: 'FB-1797071653348-FBCC99', amount: 500, method: 'kkiapay', type: 'recharge', payment_status: 'pending', created_at: '2026-12-12T10:34:13.348Z' },
+  { id: 5, order_number: 'FB-1797071735101-6F8712', amount: 6000, method: 'kkiapay', type: 'recharge', payment_status: 'pending', created_at: '2026-12-12T10:35:35.101Z' },
+  { id: 6, order_number: 'FB-1797071762867-B0456D', amount: 6000, method: 'kkiapay', type: 'recharge', payment_status: 'pending', created_at: '2026-12-12T10:36:02.867Z' },
+  { id: 7, order_number: 'FB-1797080017581-7B910E', amount: 20, method: 'kkiapay', type: 'recharge', payment_status: 'pending', created_at: '2026-12-12T12:53:37.581Z' },
+  { id: 8, order_number: 'FB-1797080252674-C13516', amount: 5, method: 'kkiapay', type: 'recharge', payment_status: 'pending', created_at: '2026-12-12T12:57:32.674Z' },
+  { id: 9, order_number: 'FB-1797080308897-8BFB91', amount: 5, method: 'kkiapay', type: 'recharge', payment_status: 'pending', created_at: '2026-12-12T12:58:28.897Z' },
+  { id: 10, order_number: 'FB-1797081371997-46C799', amount: 5, method: 'kkiapay', type: 'recharge', payment_status: 'pending', created_at: '2026-12-12T13:16:11.997Z' },
+  { id: 11, order_number: 'ORD-1797086625203-5E914BA9', amount: 500, method: 'goespays', type: 'normal', payment_status: 'cancelled', created_at: '2026-12-12T14:43:45.203Z' },
+  { id: 12, order_number: 'FB-1797086983760-FFCF82', amount: 50, method: 'kkiapay', type: 'recharge', payment_status: 'pending', created_at: '2026-12-12T14:49:43.760Z' },
+  { id: 13, order_number: 'ORD-1797167382066-EF20CDE6', amount: 33, method: 'goespays', type: 'normal', payment_status: 'pending', created_at: '2026-12-13T13:09:42.066Z' }
+];
+
+router.post('/system/recover-overwritten-orders', requireAuth, (req, res) => {
+  if (String((req.body && req.body.confirmation) || '') !== 'RECOVER_OVERWRITTEN_ORDERS_2026') {
+    return res.status(400).json({ success: false, error: 'confirmation required' });
+  }
+  const inserted = [], skipped = [];
+  for (const item of RECOVER_ORDERS) {
+    if (db.findOne('orders', { order_number: item.order_number })) { skipped.push(item.order_number); continue; }
+    const isRecharge = item.type === 'recharge';
+    const row = {
+      id: item.id,
+      order_number: item.order_number,
+      customer_id: null, customer_email: '', customer_name: '',
+      subtotal: item.amount, tax: 0, total: item.amount,
+      status: item.payment_status === 'cancelled' ? 'cancelled' : 'pending',
+      payment_status: item.payment_status,
+      payment_method: item.method,
+      payment_account_id: item.method === 'kkiapay' ? 10 : (item.method === 'goespays' ? 7 : null),
+      notes: '数据恢复重建：原订单于 2026-12-14 被误覆盖，依据后台记录补回核心字段。',
+      created_at: item.created_at, updated_at: item.created_at,
+      recovered: 1
+    };
+    if (isRecharge) {
+      Object.assign(row, {
+        order_type: 'recharge',
+        recharge_package_id: 'football',
+        recharge_package_name: '足球训练充值',
+        recharge_coins: Math.round(item.amount * 10),
+        recharge_pay_method: item.method,
+        pay_amount_xof: Math.round(item.amount * 600),
+        kkiapay_mode: 'live'
+      });
+    }
+    // 直接写入 raw，保留原订单 id（db.insert 会自动分配并打乱编号）
+    db.raw.orders.push(row);
+    inserted.push(item.order_number);
+  }
+  const maxId = db.findAll('orders').reduce((m, o) => Math.max(m, Number(o.id) || 0), 0);
+  db.raw.counters.orders = maxId;
+  db.save();
+  return res.json({ success: true, inserted, skipped, totalOrders: db.findAll('orders').length });
+});
+
 // ===== 诊断：列出持久盘上的数据备份文件（只读，不改动任何数据） =====
 router.get('/system/data-backups', requireAuth, (req, res) => {
   const dataDir = process.env.DATA_DIR
