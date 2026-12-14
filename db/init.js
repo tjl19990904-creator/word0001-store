@@ -598,17 +598,35 @@ function selfHealOverwrittenData() {
   const orderCount = (db.orders || []).length;
   if (orderCount > 0) return; // 主库正常，不做任何恢复
 
-  // 主库为空：尝试从最近的真实备份恢复
-  let backups = [];
+  // 主库为空：优先从代码仓库内的种子文件恢复（种子在 git 中，不受部署清空影响）
+  const seedFile = path.join(__dirname, '..', 'config', 'seed-orders.json');
+  let sources = [];
+  try {
+    if (fs.existsSync(seedFile)) {
+      const seed = JSON.parse(fs.readFileSync(seedFile, 'utf8'));
+      if (Array.isArray(seed.orders) && seed.orders.length > 0) sources.push({ name: 'seed', data: seed });
+    }
+  } catch (e) { console.error('seed read failed:', e.message); }
+
+  // 其次从持久盘滚动备份恢复
   try {
     if (fs.existsSync(backupDir)) {
-      backups = fs.readdirSync(backupDir).filter(f => /^store-.*\.json$/.test(f)).sort().reverse();
+      const names = fs.readdirSync(backupDir).filter(f => /^store-.*\.json$/.test(f)).sort().reverse();
+      for (const n of names) {
+        try {
+          const snap = JSON.parse(fs.readFileSync(path.join(backupDir, n), 'utf8'));
+          if (snap && Array.isArray(snap.orders) && snap.orders.length > 0) {
+            sources.push({ name: n, data: snap });
+          }
+        } catch (e) {}
+      }
     }
-  } catch (e) { backups = []; }
+  } catch (e) {}
 
-  for (const name of backups) {
+  for (const src of sources) {
+    const name = src.name;
+    const snapshot = src.data;
     try {
-      const snapshot = JSON.parse(fs.readFileSync(path.join(backupDir, name), 'utf8'));
       if (!snapshot || !Array.isArray(snapshot.orders) || snapshot.orders.length === 0) continue;
       // 校验结构后整体替换
       const allowed = Object.keys(defaultDb);
