@@ -1472,7 +1472,9 @@ const RECOVER_ORDERS = [
   { id: 10, order_number: 'FB-1797081371997-46C799', amount: 5, method: 'kkiapay', type: 'recharge', payment_status: 'pending', created_at: '2026-12-12T13:16:11.997Z' },
   { id: 11, order_number: 'ORD-1797086625203-5E914BA9', amount: 500, method: 'goespays', type: 'normal', payment_status: 'cancelled', created_at: '2026-12-12T14:43:45.203Z' },
   { id: 12, order_number: 'FB-1797086983760-FFCF82', amount: 50, method: 'kkiapay', type: 'recharge', payment_status: 'pending', created_at: '2026-12-12T14:49:43.760Z' },
-  { id: 13, order_number: 'ORD-1797167382066-EF20CDE6', amount: 33, method: 'goespays', type: 'normal', payment_status: 'pending', created_at: '2026-12-13T13:09:42.066Z' }
+  { id: 13, order_number: 'ORD-1797167382066-EF20CDE6', amount: 33, method: 'goespays', type: 'normal', payment_status: 'pending', created_at: '2026-12-13T13:09:42.066Z' },
+  { id: 12, order_number: 'ORD-1794403463636-ED78C8C0', amount: 188.88, method: 'stripe', type: 'normal', payment_status: 'cancelled', created_at: '2026-11-11T13:24:23.636Z' },
+  { id: 13, order_number: 'FB-1796989999537-CD705C', amount: 100, method: 'kkiapay', type: 'recharge', payment_status: 'pending', created_at: '2026-12-11T11:53:19.537Z' }
 ];
 
 router.post('/system/recover-overwritten-orders', requireAuth, (req, res) => {
