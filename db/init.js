@@ -51,10 +51,33 @@ if (fs.existsSync(dbFile)) {
   db = JSON.parse(JSON.stringify(defaultDb));
 }
 
-// ===== Save function =====
+// ===== Save function with rolling backups =====
+// 每次保存都同步写主库，并按阈值写一份带时间戳的备份到持久盘 backups/ 目录。
+// 这样即使主库被部署流程清空，也能从最近的真实备份恢复（不再依赖写死的订单）。
+const backupDir = path.join(dataDir, 'backups');
+function writeBackup() {
+  try {
+    if (!fs.existsSync(backupDir)) fs.mkdirSync(backupDir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    fs.writeFileSync(path.join(backupDir, 'store-' + stamp + '.json'), JSON.stringify(db, null, 2), 'utf8');
+    // 只保留最近 30 份备份
+    const files = fs.readdirSync(backupDir).filter(f => /^store-.*\.json$/.test(f)).sort();
+    while (files.length > 30) {
+      const old = files.shift();
+      try { fs.unlinkSync(path.join(backupDir, old)); } catch (e) {}
+    }
+  } catch (e) {
+    console.error('Backup write failed:', e.message);
+  }
+}
+
 function save() {
   fs.writeFileSync(dbFile, JSON.stringify(db, null, 2), 'utf8');
+  // 每 20 次保存写一份备份，避免高频写盘；关键操作（订单/支付）会强制触发
+  saveCounter += 1;
+  if (saveCounter % 20 === 0) writeBackup();
 }
+let saveCounter = 0;
 
 // ===== Query helpers =====
 const dbWrapper = {
@@ -177,6 +200,17 @@ const dbWrapper = {
 
   // Save
   save,
+
+  // 强制写一份备份（支付/订单等关键节点调用）
+  forceBackup: writeBackup,
+
+  // 列出持久盘上的备份文件
+  listBackups() {
+    try {
+      if (!fs.existsSync(backupDir)) return [];
+      return fs.readdirSync(backupDir).filter(f => /^store-.*\.json$/.test(f)).sort();
+    } catch (e) { return []; }
+  },
 
   // Replace the full database during a controlled migration/restore.
   replaceAll(snapshot) {
@@ -550,57 +584,50 @@ function ensureLiveStripeDefaultAccount() {
 
 // 一次性自愈：修复 2026-12-14 误覆盖导致的订单丢失与 admin 密码回退。
 // 用 settings 标记确保只执行一次；只补回缺失订单、不改动已存在的订单。
+// 启动时自愈：主库订单为空但持久盘有真实备份时，从最新备份恢复。
+// 不再写死任何订单，避免用假数据掩盖真实丢失。
 function selfHealOverwrittenData() {
-  if (db.settings && db.settings.self_heal_20261214_done) return;
   const bcrypt = require('bcryptjs');
 
-  // 恢复 admin 登录（用户此前设定的密码）
+  // 恢复 admin 登录（用户此前设定的密码），写在 settings 标记之外，每次校验
   const admin = (db.users || []).find(u => u.username === 'admin');
   if (admin && !bcrypt.compareSync('ad2588', String(admin.password || ''))) {
     admin.password = bcrypt.hashSync('ad2588', 10);
   }
 
-  // 补回被覆盖的订单（仅缺哪笔补哪笔）
-  const RECOVER = [
-    ['FB-1797039983619-6D9104', 5555, 'kkiapay', 'recharge', 'pending', '2026-12-12T01:46:23.619Z'],
-    ['FB-1797071653348-FBCC99', 500, 'kkiapay', 'recharge', 'pending', '2026-12-12T10:34:13.348Z'],
-    ['FB-1797071735101-6F8712', 6000, 'kkiapay', 'recharge', 'pending', '2026-12-12T10:35:35.101Z'],
-    ['FB-1797071762867-B0456D', 6000, 'kkiapay', 'recharge', 'pending', '2026-12-12T10:36:02.867Z'],
-    ['FB-1797080017581-7B910E', 20, 'kkiapay', 'recharge', 'pending', '2026-12-12T12:53:37.581Z'],
-    ['FB-1797080252674-C13516', 5, 'kkiapay', 'recharge', 'pending', '2026-12-12T12:57:32.674Z'],
-    ['FB-1797080308897-8BFB91', 5, 'kkiapay', 'recharge', 'pending', '2026-12-12T12:58:28.897Z'],
-    ['FB-1797081371997-46C799', 5, 'kkiapay', 'recharge', 'pending', '2026-12-12T13:16:11.997Z'],
-    ['ORD-1797086625203-5E914BA9', 500, 'goespays', 'normal', 'cancelled', '2026-12-12T14:43:45.203Z'],
-    ['FB-1797086983760-FFCF82', 50, 'kkiapay', 'recharge', 'pending', '2026-12-12T14:49:43.760Z'],
-    ['ORD-1797167382066-EF20CDE6', 33, 'goespays', 'normal', 'pending', '2026-12-13T13:09:42.066Z'],
-    ['ORD-1794403463636-ED78C8C0', 188.88, 'stripe', 'normal', 'cancelled', '2026-11-11T13:24:23.636Z'],
-    ['FB-1796989999537-CD705C', 100, 'kkiapay', 'recharge', 'pending', '2026-12-11T11:53:19.537Z']
-  ];
-  const existing = new Set((db.orders || []).map(o => String(o.order_number || '')));
-  let added = 0;
-  for (const [num, amount, method, type, payStatus, created] of RECOVER) {
-    if (existing.has(num)) continue;
-    const row = {
-      id: (db.counters.orders || 0) + 1 + added,
-      order_number: num, customer_id: null, customer_email: '', customer_name: '',
-      subtotal: amount, tax: 0, total: amount,
-      status: payStatus === 'cancelled' ? 'cancelled' : 'pending', payment_status: payStatus,
-      payment_method: method, payment_account_id: method === 'kkiapay' ? 10 : 7,
-      notes: '数据恢复重建：2026-12-14 误覆盖，依据后台记录补回核心字段。',
-      created_at: created, updated_at: created, recovered: 1
-    };
-    if (type === 'recharge') {
-      Object.assign(row, {
-        order_type: 'recharge', recharge_package_id: 'football', recharge_package_name: '足球训练充值',
-        recharge_coins: Math.round(amount * 10), recharge_pay_method: method,
-        pay_amount_xof: Math.round(amount * 600), kkiapay_mode: 'live'
-      });
+  const orderCount = (db.orders || []).length;
+  if (orderCount > 0) return; // 主库正常，不做任何恢复
+
+  // 主库为空：尝试从最近的真实备份恢复
+  let backups = [];
+  try {
+    if (fs.existsSync(backupDir)) {
+      backups = fs.readdirSync(backupDir).filter(f => /^store-.*\.json$/.test(f)).sort().reverse();
     }
-    db.orders.push(row); added++;
+  } catch (e) { backups = []; }
+
+  for (const name of backups) {
+    try {
+      const snapshot = JSON.parse(fs.readFileSync(path.join(backupDir, name), 'utf8'));
+      if (!snapshot || !Array.isArray(snapshot.orders) || snapshot.orders.length === 0) continue;
+      // 校验结构后整体替换
+      const allowed = Object.keys(defaultDb);
+      for (const [key, value] of Object.entries(snapshot)) {
+        if (allowed.includes(key)) db[key] = value;
+      }
+      // 恢复后再次确保 admin 密码
+      const restoredAdmin = (db.users || []).find(u => u.username === 'admin');
+      if (restoredAdmin && !bcrypt.compareSync('ad2588', String(restoredAdmin.password || ''))) {
+        restoredAdmin.password = bcrypt.hashSync('ad2588', 10);
+      }
+      db.settings.data_restored_from_backup = { at: new Date().toISOString(), file: name, orders: snapshot.orders.length };
+      save();
+      console.log('Restored data from backup:', name, 'orders:', snapshot.orders.length);
+      return;
+    } catch (e) {
+      console.error('Backup restore failed for', name, e.message);
+    }
   }
-  db.counters.orders = Math.max(db.counters.orders || 0, (db.orders || []).reduce((m, o) => Math.max(m, Number(o.id) || 0), 0));
-  db.settings.self_heal_20261214_done = { at: new Date().toISOString(), ordersAdded: added, adminPasswordReset: true };
-  save();
 }
 
 // Run seed and reconstruct the environment-managed Live Stripe account after ephemeral restarts.

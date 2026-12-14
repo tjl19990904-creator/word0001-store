@@ -300,6 +300,8 @@ async function applyKkiapayResult(order, event, transactionId, body, verify) {
       payment_confirmed: 1, ...customerInfo
     });
     creditRechargeOrder(db.findOne('orders', { id: order.id }));
+    // 支付成功是关键时刻：立即写一份持久备份，确保到账记录不因部署/重启丢失
+    if (db.forceBackup) { try { db.forceBackup(); } catch (e) {} }
     return { result: 'paid' };
   }
 
