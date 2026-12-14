@@ -10,3 +10,6 @@ npm-debug.log*
 .gp-cookie
 .gp-guest
 .prod-cookie
+
+# 线上数据由 Render 持久盘维护，禁止 git 跟踪覆盖
+data/store.json
