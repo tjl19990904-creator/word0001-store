@@ -104,6 +104,7 @@
             amount: r.data.widget.amount,
             key: r.data.widget.key,
             sandbox: r.data.widget.sandbox,
+            partnerId: r.data.widget.partnerId,
             data: r.data.widget.data,
             callback: ''
           });
@@ -139,8 +140,15 @@
       if (typeof window.addSuccessListener === 'function') {
         window.addSuccessListener(function (resp) {
           var data = resp && resp.data ? resp.data : resp;
-          if (lastOrder && data && data.transactionId) {
+          var txn = data && (data.transactionId || data.transaction_id);
+          if (lastOrder && txn) {
             el('fb-pay-status').textContent = t('football.recharge.success');
+            // 主动让服务端确认并入账（webhook 未配置/失败时的兜底）
+            api('/football/recharge/confirm', { orderNumber: lastOrder, transactionId: txn })
+              .then(function (r) { if (r.data && r.data.result === 'paid') loadState(); })
+              .catch(function () {});
+            checkStatus();
+          } else if (lastOrder) {
             checkStatus();
           }
         });

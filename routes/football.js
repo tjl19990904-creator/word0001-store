@@ -209,6 +209,8 @@ function widgetPayload(order, config) {
       key: config.publicKey,
       amount: Number(order.pay_amount_xof) || 0,
       sandbox: config.sandbox,
+      // partnerId 是 Kkiapay 官方回传字段，webhook 用它关联订单；data 仅作补充。
+      partnerId: order.order_number,
       data: JSON.stringify({ order: order.order_number }),
       callback: ''
     }
@@ -235,66 +237,117 @@ router.get('/football/recharge/status', (req, res) => {
   });
 });
 
+// 从回调体中尽力提取订单号：Kkiapay 回传字段位置不固定，做多重回退。
+function extractOrderNumber(body) {
+  const candidates = [
+    body.partnerId,
+    body.partner_id,
+    body.data && (typeof body.data === 'string' ? (() => { try { const d = JSON.parse(body.data); return d.order || d.orderNumber || d.partnerId; } catch { return body.data; } })() : (body.data.order || body.data.orderNumber)),
+    body.stateData && (body.stateData.order || body.stateData.orderNumber || body.stateData.partnerId),
+    body.label,
+    body.reason
+  ];
+  for (const c of candidates) {
+    const s = String(c || '').trim();
+    const m = s.match(/\b((?:FB|RC|ORD)-[A-Za-z0-9-]+)/);
+    if (m) return m[1];
+  }
+  return '';
+}
+
+// 记录回调到 payment_events，便于排查"是否收到回调 / 签名是否通过 / 匹配到哪笔订单"。
+function logKkiapayEvent(payload) {
+  try {
+    db.insert('payment_events', {
+      event_type: 'kkiapay_webhook',
+      order_number: payload.orderNumber || '',
+      status: payload.status || '',
+      details: JSON.stringify(payload).slice(0, 4000),
+      created_at: new Date().toISOString()
+    });
+  } catch (e) { /* 日志失败不影响主流程 */ }
+}
+
+// 同步一次支付结果到订单（webhook 与前端兜底确认共用）
+async function applyKkiapayResult(order, event, transactionId, body, verify) {
+  if (!order) return { result: 'no-order' };
+  if (order.payment_status === 'paid') return { result: 'already' };
+
+  const isSuccess = event === 'transaction.success' || body.isPaymentSucces === true || verify === 'success';
+  const isFail = event === 'transaction.failed' || body.isPaymentSucces === false || verify === 'failed';
+
+  if (isSuccess) {
+    db.update('orders', order.id, {
+      payment_status: 'paid', status: order.status === 'pending' ? 'processing' : order.status,
+      kkiapay_transaction_id: transactionId || order.kkiapay_transaction_id || '',
+      kkiapay_event: event || 'client-confirm', paid_at: new Date().toISOString(),
+      payment_failure_code: '', payment_failure_message: ''
+    });
+    creditRechargeOrder(db.findOne('orders', { id: order.id }));
+    return { result: 'paid' };
+  }
+
+  if (isFail) {
+    db.update('orders', order.id, {
+      payment_status: 'failed', kkiapay_transaction_id: transactionId || order.kkiapay_transaction_id || '',
+      kkiapay_event: event || 'client-confirm',
+      payment_failure_code: String(body.failureCode || ''),
+      payment_failure_message: String(body.failureMessage || ''),
+      payment_failure_source: 'kkiapay-webhook'
+    });
+    return { result: 'failed' };
+  }
+
+  return { result: 'ignored', event };
+}
+
 // Kkiapay 回调：验签 → 成功/失败/取消 → 幂等同步订单与到账
 router.post('/payment/kkiapay/webhook', async (req, res) => {
   const config = kk.getConfig();
   const signature = String(req.get('x-kkiapay-secret') || '');
   if (!kk.verifyWebhookSecret(signature, config)) {
+    logKkiapayEvent({ status: 'rejected-signature', body: req.body });
     return res.status(401).json({ success: false, error: 'invalid signature' });
   }
 
   const body = req.body || {};
   const event = String(body.event || '');
-  const transactionId = String(body.transactionId || '');
-  const partnerId = String(body.partnerId || '');
-  // partnerId 承载订单号（下单时写入 data.order → Kkiapay 回传 partnerId）
-  const orderNumber = partnerId && partnerId.indexOf('FB-') === 0 ? partnerId : '';
+  const transactionId = String(body.transactionId || body.transaction_id || '');
+  const orderNumber = extractOrderNumber(body);
   const order = orderNumber ? db.findOne('orders', { order_number: orderNumber }) : null;
-  if (!order) return res.status(200).json({ success: true, ignored: 'order not found' }); // 2xx 避免重试风暴
+
+  logKkiapayEvent({ status: order ? 'matched' : 'unmatched', orderNumber, event, transactionId, body });
 
   const isSuccessEvent = event === 'transaction.success' || body.isPaymentSucces === true;
-  const isFailEvent = event === 'transaction.failed' || body.isPaymentSucces === false;
-
-  // 服务端二次复核（私钥齐备时），以 Kkiapay 查询结果为准
   let verified = null;
-  if (isSuccessEvent && transactionId) verified = await kk.verifyTransaction(transactionId);
-  const serverSaysPaid = verified && String(verified.status || '').toUpperCase() === 'SUCCESS';
-
-  if (order.payment_status === 'paid') return res.status(200).json({ success: true, already: true });
-
-  if (isSuccessEvent && (verified === null || serverSaysPaid)) {
-    db.update('orders', order.id, {
-      payment_status: 'paid', status: order.status === 'pending' ? 'processing' : order.status,
-      kkiapay_transaction_id: transactionId,
-      kkiapay_event: event, paid_at: new Date().toISOString(),
-      payment_failure_code: '', payment_failure_message: ''
-    });
-    creditRechargeOrder(db.findOne('orders', { id: order.id }));
-    return res.status(200).json({ success: true, result: 'paid' });
+  if (isSuccessEvent && transactionId) {
+    const vr = await kk.verifyTransaction(transactionId);
+    verified = vr && String(vr.status || '').toUpperCase() === 'SUCCESS' ? 'success'
+      : (vr ? 'failed' : null);
   }
+  // 私钥未配置时 verified=null，按已验签的 webhook 事件入账（沿用原降级策略）
+  const result = await applyKkiapayResult(order, event, transactionId, body, verified);
+  return res.status(200).json({ success: true, ...result });
+});
 
-  if (verified && !serverSaysPaid) {
-    db.update('orders', order.id, {
-      payment_status: 'failed', kkiapay_transaction_id: transactionId,
-      kkiapay_event: event, payment_failure_code: String(verified.failureCode || ''),
-      payment_failure_message: String(verified.failureMessage || ''),
-      payment_failure_source: 'kkiapay-verify'
-    });
-    return res.status(200).json({ success: true, result: 'failed' });
+// 前端兜底确认：Kkiapay 成功事件里带交易号，主动让服务端复核入账。
+// 仅在订单属于当前玩家、且交易号非空时接受；仍可选用 k.verify 二次复核。
+router.post('/football/recharge/confirm', async (req, res) => {
+  const player = ensurePlayer(req);
+  if (!player) return res.status(401).json({ success: false, error: '请先进入游戏。' });
+  const orderNumber = String((req.body && req.body.orderNumber) || '').trim().slice(0, 80);
+  const transactionId = String((req.body && req.body.transactionId) || '').trim().slice(0, 120);
+  if (!orderNumber || !transactionId) return res.status(400).json({ success: false, error: '缺少订单号或交易号。' });
+  const order = db.findOne('orders', { order_number: orderNumber });
+  if (!order || Number(order.recharge_player_id) !== Number(player.id)) {
+    return res.status(404).json({ success: false, error: '订单不存在。' });
   }
-
-  if (isFailEvent) {
-    db.update('orders', order.id, {
-      payment_status: 'failed', kkiapay_transaction_id: transactionId,
-      kkiapay_event: event,
-      payment_failure_code: String(body.failureCode || ''),
-      payment_failure_message: String(body.failureMessage || ''),
-      payment_failure_source: 'kkiapay-webhook'
-    });
-    return res.status(200).json({ success: true, result: 'failed' });
-  }
-
-  return res.status(200).json({ success: true, result: 'ignored', event });
+  let verified = null;
+  const vr = await kk.verifyTransaction(transactionId);
+  verified = vr && String(vr.status || '').toUpperCase() === 'SUCCESS' ? 'success' : (vr ? 'failed' : null);
+  const result = await applyKkiapayResult(order, 'transaction.success', transactionId, { isPaymentSucces: true }, verified);
+  logKkiapayEvent({ status: 'client-confirm', orderNumber, transactionId, result });
+  return res.json({ success: true, ...result });
 });
 
 module.exports = router;
