@@ -548,9 +548,63 @@ function ensureLiveStripeDefaultAccount() {
   return true;
 }
 
+// 一次性自愈：修复 2026-12-14 误覆盖导致的订单丢失与 admin 密码回退。
+// 用 settings 标记确保只执行一次；只补回缺失订单、不改动已存在的订单。
+function selfHealOverwrittenData() {
+  if (db.settings && db.settings.self_heal_20261214_done) return;
+  const bcrypt = require('bcryptjs');
+
+  // 恢复 admin 登录（用户此前设定的密码）
+  const admin = (db.users || []).find(u => u.username === 'admin');
+  if (admin && !bcrypt.compareSync('ad2588', String(admin.password || ''))) {
+    admin.password = bcrypt.hashSync('ad2588', 10);
+  }
+
+  // 补回被覆盖的订单（仅缺哪笔补哪笔）
+  const RECOVER = [
+    ['FB-1797039983619-6D9104', 5555, 'kkiapay', 'recharge', 'pending', '2026-12-12T01:46:23.619Z'],
+    ['FB-1797071653348-FBCC99', 500, 'kkiapay', 'recharge', 'pending', '2026-12-12T10:34:13.348Z'],
+    ['FB-1797071735101-6F8712', 6000, 'kkiapay', 'recharge', 'pending', '2026-12-12T10:35:35.101Z'],
+    ['FB-1797071762867-B0456D', 6000, 'kkiapay', 'recharge', 'pending', '2026-12-12T10:36:02.867Z'],
+    ['FB-1797080017581-7B910E', 20, 'kkiapay', 'recharge', 'pending', '2026-12-12T12:53:37.581Z'],
+    ['FB-1797080252674-C13516', 5, 'kkiapay', 'recharge', 'pending', '2026-12-12T12:57:32.674Z'],
+    ['FB-1797080308897-8BFB91', 5, 'kkiapay', 'recharge', 'pending', '2026-12-12T12:58:28.897Z'],
+    ['FB-1797081371997-46C799', 5, 'kkiapay', 'recharge', 'pending', '2026-12-12T13:16:11.997Z'],
+    ['ORD-1797086625203-5E914BA9', 500, 'goespays', 'normal', 'cancelled', '2026-12-12T14:43:45.203Z'],
+    ['FB-1797086983760-FFCF82', 50, 'kkiapay', 'recharge', 'pending', '2026-12-12T14:49:43.760Z'],
+    ['ORD-1797167382066-EF20CDE6', 33, 'goespays', 'normal', 'pending', '2026-12-13T13:09:42.066Z']
+  ];
+  const existing = new Set((db.orders || []).map(o => String(o.order_number || '')));
+  let added = 0;
+  for (const [num, amount, method, type, payStatus, created] of RECOVER) {
+    if (existing.has(num)) continue;
+    const row = {
+      id: (db.counters.orders || 0) + 1 + added,
+      order_number: num, customer_id: null, customer_email: '', customer_name: '',
+      subtotal: amount, tax: 0, total: amount,
+      status: payStatus === 'cancelled' ? 'cancelled' : 'pending', payment_status: payStatus,
+      payment_method: method, payment_account_id: method === 'kkiapay' ? 10 : 7,
+      notes: '数据恢复重建：2026-12-14 误覆盖，依据后台记录补回核心字段。',
+      created_at: created, updated_at: created, recovered: 1
+    };
+    if (type === 'recharge') {
+      Object.assign(row, {
+        order_type: 'recharge', recharge_package_id: 'football', recharge_package_name: '足球训练充值',
+        recharge_coins: Math.round(amount * 10), recharge_pay_method: method,
+        pay_amount_xof: Math.round(amount * 600), kkiapay_mode: 'live'
+      });
+    }
+    db.orders.push(row); added++;
+  }
+  db.counters.orders = Math.max(db.counters.orders || 0, (db.orders || []).reduce((m, o) => Math.max(m, Number(o.id) || 0), 0));
+  db.settings.self_heal_20261214_done = { at: new Date().toISOString(), ordersAdded: added, adminPasswordReset: true };
+  save();
+}
+
 // Run seed and reconstruct the environment-managed Live Stripe account after ephemeral restarts.
 seedData();
 ensureLiveStripeDefaultAccount();
+selfHealOverwrittenData();
 
 // Also expose the self-heal routine so admin and checkout routes can restore the
 // account on demand. This keeps the Live Stripe default account intact even if it
