@@ -90,6 +90,17 @@
     const paymentFilter = "{{data.paymentStatus}}";
     const orderTypeFilter = "{{data.orderType}}";
     const methodFilter = "{{data.method}}";
+    // 币种：站点以美元计价，客户以非洲金融共同体法郎（XOF/FCFA）支付。
+    // 固定汇率 1 USD = 600 XOF（与 lib/football.js 的 USD_TO_XOF 一致）。
+    // 展示规则：美元与西非法郎各自独立换算、分别展示，绝不相加或合并为单一数值。
+    const USD_TO_XOF = 600;
+    const usd = v => '$' + Number(v || 0).toFixed(2);
+    const xof = v => Math.round((Number(v) || 0) * USD_TO_XOF).toLocaleString() + ' XOF';
+    // 单笔订单的 XOF：充值订单优先用下单时存储的真实收款金额（若有），否则按汇率从美元换算
+    const orderXof = o => {
+      const stored = Number(o && o.pay_amount_xof || 0);
+      return (stored > 0 ? stored : Math.round((Number(o && o.total) || 0) * USD_TO_XOF)).toLocaleString() + ' XOF';
+    };
     const escHtml = v => String(v === undefined || v === null ? '' : v)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -130,11 +141,13 @@
         <div class="stat-icon primary">&#128176;</div>
         <div class="stat-label">订单总额</div>
         <div class="stat-value">$${Number(summary.totalAmount || 0).toFixed(2)}</div>
+        <div style="font-size:12px;color:#64748b;font-weight:400;margin-top:2px;">≈ ${xof(summary.totalAmount)}</div>
       </div>
       <div class="stat-card">
         <div class="stat-icon success">&#9989;</div>
         <div class="stat-label">已到账金额</div>
         <div class="stat-value">$${Number(summary.paidAmount || 0).toFixed(2)}</div>
+        <div style="font-size:12px;color:#64748b;font-weight:400;margin-top:2px;">≈ ${xof(summary.paidAmount)}</div>
       </div>
       <div class="stat-card">
         <div class="stat-icon warning">&#128722;</div>
@@ -150,6 +163,7 @@
         <div class="stat-icon info">&#128197;</div>
         <div class="stat-label">今日充值</div>
         <div class="stat-value">$${Number(summary.todayAmount || 0).toFixed(2)}</div>
+        <div style="font-size:12px;color:#64748b;font-weight:400;margin-top:2px;">≈ ${xof(summary.todayAmount)}</div>
       </div>
     `;
 
@@ -162,7 +176,11 @@
           <td><strong>${escHtml(o.order_number)}</strong>${o.order_type === 'recharge' ? '<br><span style="font-size:11px;color:#8b6b1f;">游戏充值</span>' : ''}${o.payment_method ? `<br><span style="font-size:11px;color:#64748b;">渠道：${escHtml(o.payment_method)}</span>` : ''}</td>
           <td>${o.recharge_player_name || o.customer_name || '—'}<br><span style="font-size:12px;color:#64748b;">${o.recharge_package_name || o.customer_email || ''}</span></td>
           <td>${new Date(o.created_at).toLocaleDateString()}</td>
-          <td><strong>$${o.total.toFixed(2)}</strong>${o.recharge_coins ? `<br><span style="font-size:11px;color:#8b6b1f;">+${o.recharge_coins} 元宝</span>` : ''}</td>
+          <td>
+            <strong>${usd(o.total)}</strong><br>
+            <span style="font-size:12px;color:#0d9488;font-weight:600;">${orderXof(o)}</span>
+            ${o.recharge_coins ? `<br><span style="font-size:11px;color:#8b6b1f;">+${o.recharge_coins} 元宝</span>` : ''}
+          </td>
           <td><span class="badge ${o.status === 'delivered' ? 'badge-success' : o.status === 'shipped' ? 'badge-info' : o.status === 'cancelled' ? 'badge-danger' : 'badge-warning'}">${statusMap[o.status] || o.status}</span></td>
           <td><span class="badge ${o.payment_status === 'paid' ? 'badge-success' : o.payment_status === 'failed' ? 'badge-danger' : o.payment_status === 'refunded' ? 'badge-danger' : 'badge-secondary'}">${payStatusMap[o.payment_status] || o.payment_status}</span></td>
           <td><a href="/admin/orders/${o.id}" class="action-btn" title="查看订单完整详情">查询详情</a></td>
@@ -170,12 +188,17 @@
       `).join('');
     }
 
-    // 表格最下方汇总当前页金额（逐笔订单详情保持不变）
-    const pageTotal = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+    // 本页合计：美元与西非法郎各自独立累加（USD 合计美元字段，XOF 合计每笔订单的 XOF 值），
+    // 两个币种分开计算与展示，绝不交叉相加。
+    const pageTotalUsd = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+    const pageTotalXof = orders.reduce((sum, o) => {
+      const stored = Number(o && o.pay_amount_xof || 0);
+      return sum + (stored > 0 ? stored : Math.round((Number(o && o.total) || 0) * USD_TO_XOF));
+    }, 0);
     document.getElementById('orders-total').innerHTML = `
       <tr style="background:#f8fafc;font-weight:700;">
         <td colspan="3" style="text-align:right;">本页合计（${orders.length} 笔）</td>
-        <td>$${pageTotal.toFixed(2)}</td>
+        <td>${usd(pageTotalUsd)}<br><span style="font-size:12px;color:#0d9488;">${pageTotalXof.toLocaleString()} XOF</span></td>
         <td colspan="3"></td>
       </tr>
     `;

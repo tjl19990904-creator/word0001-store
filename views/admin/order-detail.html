@@ -70,6 +70,12 @@
   <script>
     renderSidebar('orders');
     const order = {{data:json:order}};
+    // 币种：站点以美元计价，客户以非洲金融共同体法郎（XOF/FCFA）支付。
+    // 固定汇率 1 USD = 600 XOF（与 lib/football.js 的 USD_TO_XOF 一致）。
+    // 展示规则：美元与西非法郎各自独立换算、分别展示，绝不相加或合并为单一数值。
+    const USD_TO_XOF = 600;
+    const usd = v => '$' + Number(v || 0).toFixed(2);
+    const xof = v => Math.round((Number(v) || 0) * USD_TO_XOF).toLocaleString() + ' XOF';
     const orderItems = {{data:json:orderItems}};
     const paymentAccount = {{data:json:paymentAccount}};
     const paymentLink = {{data:json:paymentLink}};
@@ -109,10 +115,10 @@
       <div style="margin-bottom:12px;"><strong>下单时间：</strong><br>${new Date(order.created_at).toLocaleString()}</div>
       <div style="margin-bottom:12px;"><strong>${order.order_type === 'recharge' ? '玩家' : '客户信息'}：</strong><br>${esc(order.recharge_player_name || order.customer_name || '—')}<br>${esc(order.customer_email || '—')}</div>
       <hr style="border:none;border-top:1px solid #e2e8f0;margin:12px 0;">
-      <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>商品小计：</span><span>$${order.subtotal.toFixed(2)}</span></div>
-      <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>运费：</span><span>$${order.shipping_cost.toFixed(2)}</span></div>
-      <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>税费：</span><span>$${order.tax.toFixed(2)}</span></div>
-      <div style="display:flex;justify-content:space-between;font-size:18px;font-weight:700;border-top:1px solid #e2e8f0;padding-top:8px;"><span>总计：</span><span>$${order.total.toFixed(2)}</span></div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>商品小计<br><span style="font-size:11px;color:#0d9488;">${xof(order.subtotal)}</span></span><span>${usd(order.subtotal)}</span></div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>运费<br><span style="font-size:11px;color:#0d9488;">${xof(order.shipping_cost)}</span></span><span>${usd(order.shipping_cost)}</span></div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>税费<br><span style="font-size:11px;color:#0d9488;">${xof(order.tax)}</span></span><span>${usd(order.tax)}</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:18px;font-weight:700;border-top:1px solid #e2e8f0;padding-top:8px;"><span>总计<br><span style="font-size:12px;color:#0d9488;font-weight:600;">${xof(order.total)}</span></span><span>${usd(order.total)}</span></div>
       ${paymentAccount ? `<div style="margin-top:12px;padding:8px;background:#f1f5f9;border-radius:6px;"><strong>支付方式：</strong> ${paymentAccount.name} (${paymentAccount.type})</div>` : `<div style="margin-top:12px;"><strong>支付方式：</strong> ${order.payment_method || '无'}</div>`}
       ${order.notes ? `<div style="margin-top:12px;padding:8px;background:#fef3c7;border-radius:6px;"><strong>备注：</strong> ${order.notes}</div>` : ''}
     `;
@@ -182,7 +188,7 @@
       const isKkiapay = String(order.payment_method || '').toLowerCase() === 'kkiapay';
       const txnId = order.kkiapay_transaction_id || order.transaction_id || '';
       const kkMode = order.kkiapay_mode || '—';
-      const xof = Number(order.pay_amount_xof || 0);
+      const xofAmount = Number(order.pay_amount_xof || 0);
       // Kkiapay 为真实收款（与 Kkiapay 后台一致）；其他渠道保留原说明。
       // 支付方式代码 → 中文（Kkiapay 官方 method 值）
       const methodMap = { MOBILE_MONEY: '手机钱包（Mobile Money）', WALLET: '电子钱包（Wave 等）', CARD: '银行卡（Visa / Mastercard）' };
@@ -197,7 +203,8 @@
              支付渠道：Kkiapay（真实收款）　环境：${esc(kkMode)}<br>
              支付方式：${esc(methodText)}<br>
              付款手机号：${acctText}<br>
-             交易金额：${xof.toLocaleString()} XOF（约 $ ${Number(order.total || 0).toFixed(2)}）<br>
+             交易金额（西非）：${xofAmount > 0 ? xofAmount.toLocaleString() + ' XOF' : xof(order.total)}<br>
+             交易金额（美元）：${usd(order.total)}<br>
              手续费：${esc(feesText)}<br>
              Kkiapay 交易号：${esc(txnId || '待回调写入')}<br>
              交易时间：${esc(performedText)}<br>

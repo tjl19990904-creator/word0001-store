@@ -93,27 +93,40 @@
     const stats = {{data:json:stats}};
     const recentOrders = {{data:json:recentOrders}};
     const topPackages = {{data:json:topPackages}};
+    // 币种：站点以美元计价，客户以非洲金融共同体法郎（XOF/FCFA）支付。
+    // 固定汇率 1 USD = 600 XOF（与 lib/football.js 的 USD_TO_XOF 一致）。
+    // 展示规则：美元与西非法郎各自独立展示，分别格式化，绝不相加或合并为单一数值。
+    const USD_TO_XOF = 600;
     const money = value => '$' + Number(value || 0).toFixed(2);
+    const xof = value => Math.round((Number(value) || 0) * USD_TO_XOF).toLocaleString() + ' XOF';
+    // 每笔订单的 XOF：充值订单优先用下单时存储的真实收款金额，历史订单按汇率换算
+    const orderXof = o => {
+      const stored = Number(o && o.pay_amount_xof || 0);
+      return (stored > 0 ? stored : Math.round((Number(o && o.total) || 0) * USD_TO_XOF)).toLocaleString() + ' XOF';
+    };
+    // 汇总金额双币种展示：美元与西非法郎并列，各自独立换算
+    const moneyDual = value => money(value) + ' <span style="font-size:12px;color:#64748b;font-weight:400;">/ ' + xof(value) + '</span>';
     const esc = value => String(value === undefined || value === null ? '' : value)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
     const statsGrid = document.getElementById('stats-grid');
     statsGrid.innerHTML = [
-      ['&#128176;', '订单总额', money(stats.totalRevenue)],
-      ['&#9989;', '已到账金额', money(stats.paidRevenue)],
+      ['&#128176;', '订单总额', money(stats.totalRevenue), null, xof(stats.totalRevenue)],
+      ['&#9989;', '已到账金额', money(stats.paidRevenue), null, xof(stats.paidRevenue)],
       ['&#128722;', '充值订单数（点击查看）', stats.totalOrders, '/admin/orders'],
       ['&#128640;', '游戏充值订单（点击查看）', stats.rechargeOrders, '/admin/orders?order_type=recharge'],
       ['&#9989;', 'Kkiapay 到账笔数（点击查看）', stats.kkiapayPaid + ' / ' + stats.kkiapayTotal, '/admin/orders?method=kkiapay'],
       ['&#128101;', '玩家数（点击查看）', stats.totalPlayers, '/admin/players'],
-      ['&#128197;', '今日充值', money(stats.todayRevenue)],
+      ['&#128197;', '今日充值', money(stats.todayRevenue), null, xof(stats.todayRevenue)],
       ['&#9200;', '今日订单', stats.todayOrders],
       ['&#128142;', '累计到账元宝', Number(stats.totalCoins || 0).toLocaleString()]
-    ].map(([icon, label, value, href]) => {
+    ].map(([icon, label, value, href, xofValue]) => {
       const inner = `
         <div class="stat-icon primary">${icon}</div>
         <div class="stat-label">${label}</div>
         <div class="stat-value">${esc(value)}</div>
+        ${xofValue !== undefined ? `<div style="font-size:12px;color:#64748b;font-weight:400;margin-top:2px;">≈ ${esc(xofValue)}</div>` : ''}
       `;
       return href
         ? `<a href="${href}" class="stat-card" style="text-decoration:none;color:inherit;cursor:pointer;">${inner}</a>`
@@ -129,7 +142,7 @@
           <td><strong>${esc(o.order_number)}</strong>${o.order_type === 'recharge' ? '<br><span style="font-size:11px;color:#8b6b1f;">游戏充值</span>' : ''}${o.payment_method ? `<br><span style="font-size:11px;color:#64748b;">渠道：${esc(o.payment_method)}</span>` : ''}</td>
           <td>${esc(o.recharge_player_name || o.customer_name || '—')}<br><span style="font-size:12px;color:#64748b;">${esc(o.customer_email || '')}</span></td>
           <td>${new Date(o.created_at).toLocaleString()}</td>
-          <td><strong>${money(o.total)}</strong></td>
+          <td><strong>${money(o.total)}</strong><br><span style="font-size:11px;color:#64748b;">${orderXof(o)}</span></td>
           <td><span class="badge ${o.payment_status === 'paid' ? 'badge-success' : o.payment_status === 'failed' ? 'badge-danger' : 'badge-warning'}">${o.payment_status === 'paid' ? '已到账' : o.payment_status === 'failed' ? '失败' : '待到账'}</span></td>
           <td><a href="/admin/orders/${o.id}" class="action-btn" title="查看订单完整详情">查询详情</a></td>
         </tr>
