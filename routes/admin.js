@@ -1560,7 +1560,22 @@ router.get('/system/data-backups', requireAuth, (req, res) => {
     id: o.id, number: o.order_number, created: o.created_at,
     amount: o.total, status: o.payment_status, recovered: !!o.recovered
   }));
-  res.json({ success: true, dir: dataDir, files: list, heal, orders });
+  // Kkiapay 回调诊断（只显示是否配置，不回显明文）
+  let kkDiag = null;
+  try {
+    const kk = require('../lib/kkiapay');
+    const cfg = kk.getConfig();
+    kkDiag = {
+      mode: cfg.mode,
+      publicKeySet: !!cfg.publicKey,
+      webhookSecretSet: !!cfg.webhookSecret,
+      webhookSecretLen: cfg.webhookSecret ? String(cfg.webhookSecret).length : 0,
+      canServerVerify: kk.canVerifyServerSide(cfg),
+      accountId: cfg.account && cfg.account.id,
+      accountStatus: cfg.account && cfg.account.status
+    };
+  } catch (e) { kkDiag = { error: e.message }; }
+  res.json({ success: true, dir: dataDir, files: list, heal, orders, kkiapay: kkDiag });
 });
 
 // ===== 支付密钥配置（加密存储，前端不回显明文） =====

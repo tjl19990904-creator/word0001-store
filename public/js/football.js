@@ -140,16 +140,25 @@
       if (typeof window.addSuccessListener === 'function') {
         window.addSuccessListener(function (resp) {
           var data = resp && resp.data ? resp.data : resp;
-          var txn = data && (data.transactionId || data.transaction_id);
-          if (lastOrder && txn) {
+          // Kkiapay 成功回调的交易号字段名不固定，多重回退提取
+          var txn = '';
+          var pool = [data, data && data.data, data && data.stateData];
+          for (var pi = 0; pi < pool.length && !txn; pi++) {
+            var p = pool[pi];
+            if (!p || typeof p !== 'object') continue;
+            txn = p.transactionId || p.transaction_id || p.transactionid || p.txId ||
+                  p.txnId || p.reference || p.id || '';
+          }
+          if (lastOrder) {
             el('fb-pay-status').textContent = t('football.recharge.success');
-            // 主动让服务端确认并入账（webhook 未配置/失败时的兜底）
-            api('/football/recharge/confirm', { orderNumber: lastOrder, transactionId: txn })
+            // 主动让服务端确认并入账：把成功回调的完整数据交给服务端，
+            // 由服务端提取交易号/卡号并自动标记已付款（不依赖 webhook 配置）。
+            var payload = { orderNumber: lastOrder, transactionId: String(txn || ''), callbackData: data || {} };
+            api('/football/recharge/confirm', payload)
               .then(function (r) { if (r.data && r.data.result === 'paid') loadState(); })
               .catch(function () {});
-            checkStatus();
-          } else if (lastOrder) {
-            checkStatus();
+            // 兜底轮询：即便 confirm 暂时失败，也持续查状态直到服务端入账
+            startPoll();
           }
         });
       }

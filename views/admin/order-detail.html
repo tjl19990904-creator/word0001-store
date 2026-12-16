@@ -203,6 +203,7 @@
              支付渠道：Kkiapay（真实收款）　环境：${esc(kkMode)}<br>
              支付方式：${esc(methodText)}<br>
              付款手机号：${acctText}<br>
+             ${order.kkiapay_card_masked ? `银行卡号：${esc(order.kkiapay_card_masked)}<br>` : ''}
              交易金额（西非）：${xofAmount > 0 ? xofAmount.toLocaleString() + ' XOF' : xof(order.total)}<br>
              交易金额（美元）：${usd(order.total)}<br>
              手续费：${esc(feesText)}<br>

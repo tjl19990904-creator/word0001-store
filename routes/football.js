@@ -257,6 +257,42 @@ function extractOrderNumber(body) {
   return '';
 }
 
+// 从回调数据中尽力提取交易号（Kkiapay 字段位置不固定，做多重回退）。
+function extractTransactionId(body) {
+  const candidates = [
+    body.transactionId, body.transaction_id, body.transactionid,
+    body.txId, body.txnId, body.reference, body.id,
+    body.data && typeof body.data === 'object' && (body.data.transactionId || body.data.transaction_id || body.data.id),
+    body.stateData && (body.stateData.transactionId || body.stateData.transaction_id || body.stateData.id)
+  ];
+  for (const c of candidates) {
+    const s = String(c || '').trim();
+    if (s && s !== 'null' && s !== 'undefined') return s.slice(0, 120);
+  }
+  return '';
+}
+
+// 从回调数据中提取银行卡号并脱敏（仅保留前4后4）。
+// Kkiapay 出于 PCI-DSS 通常不回传卡号；仅当回调里确实带卡号字段时才存脱敏值，绝不编造。
+function extractMaskedCard(body) {
+  const keys = ['cardNumber', 'card_number', 'card', 'pan', 'maskedCard', 'masked_card', 'cardLast4', 'card_last4'];
+  const pools = [body, body.stateData, body.data].filter(p => p && typeof p === 'object');
+  let raw = '';
+  for (const pool of pools) {
+    for (const k of keys) {
+      const v = pool[k];
+      if (v !== undefined && v !== null) { raw = String(v); break; }
+    }
+    if (raw) break;
+  }
+  if (!raw) return '';
+  // 只保留数字；不足 8 位（如只有后四位）时无法做前后各四位脱敏，直接按可得部分处理
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length < 4) return '';
+  if (digits.length < 8) return '••••' + digits.slice(-4); // 仅后四位
+  return digits.slice(0, 4) + '••••••••' + digits.slice(-4); // 前4+后4
+}
+
 // 记录回调到 payment_events，便于排查"是否收到回调 / 签名是否通过 / 匹配到哪笔订单"。
 function logKkiapayEvent(payload) {
   try {
@@ -279,12 +315,14 @@ async function applyKkiapayResult(order, event, transactionId, body, verify) {
   const isFail = event === 'transaction.failed' || body.isPaymentSucces === false || verify === 'failed';
 
   // 保存 Kkiapay 回调中的客户下单信息（官方 payload 不含完整卡号，卡号受 PCI 保护不回传商户）
+  const maskedCard = extractMaskedCard(body);
   const customerInfo = {
     kkiapay_account: body.account ? String(body.account) : '',          // 付款手机号（卡/ Wave 支付为 null）
     kkiapay_method: body.method ? String(body.method) : '',              // MOBILE_MONEY | WALLET | CARD
     kkiapay_fees: body.fees !== undefined ? Number(body.fees) : null,    // 手续费（XOF）
     kkiapay_performed_at: body.performedAt ? String(body.performedAt) : '',
-    kkiapay_label: body.label ? String(body.label) : ''
+    kkiapay_label: body.label ? String(body.label) : '',
+    kkiapay_card_masked: maskedCard                                       // 脱敏卡号（前4+后4），仅回调确实带卡号时才有值
   };
   // 前端兜底确认可能不带这些字段，避免用空值覆盖 webhook 已存的客户信息
   Object.keys(customerInfo).forEach(k => {
@@ -331,7 +369,7 @@ router.post('/payment/kkiapay/webhook', async (req, res) => {
 
   const body = req.body || {};
   const event = String(body.event || '');
-  const transactionId = String(body.transactionId || body.transaction_id || '');
+  const transactionId = extractTransactionId(body);
   const orderNumber = extractOrderNumber(body);
   const order = orderNumber ? db.findOne('orders', { order_number: orderNumber }) : null;
 
@@ -354,17 +392,30 @@ router.post('/payment/kkiapay/webhook', async (req, res) => {
 router.post('/football/recharge/confirm', async (req, res) => {
   const player = ensurePlayer(req);
   if (!player) return res.status(401).json({ success: false, error: '请先进入游戏。' });
-  const orderNumber = String((req.body && req.body.orderNumber) || '').trim().slice(0, 80);
-  const transactionId = String((req.body && req.body.transactionId) || '').trim().slice(0, 120);
-  if (!orderNumber || !transactionId) return res.status(400).json({ success: false, error: '缺少订单号或交易号。' });
+  const b = req.body || {};
+  const orderNumber = String(b.orderNumber || '').trim().slice(0, 80);
+  if (!orderNumber) return res.status(400).json({ success: false, error: '缺少订单号。' });
   const order = db.findOne('orders', { order_number: orderNumber });
   if (!order || Number(order.recharge_player_id) !== Number(player.id)) {
     return res.status(404).json({ success: false, error: '订单不存在。' });
   }
+
+  // 合并 Kkiapay 成功回调数据：服务端自行提取交易号与卡号。
+  // 成功回调本身即支付凭证——即使交易号字段名不同或缺失，也自动标记已付款，不再需要手动标记。
+  const callbackData = (b.callbackData && typeof b.callbackData === 'object') ? b.callbackData : {};
+  const merged = Object.assign({}, callbackData);
+  for (const k of ['transactionId', 'transaction_id', 'account', 'method', 'fees', 'performedAt', 'label', 'stateData', 'data']) {
+    if (b[k] !== undefined && merged[k] === undefined) merged[k] = b[k];
+  }
+  const transactionId = extractTransactionId(merged) || String(b.transactionId || '').trim().slice(0, 120);
+  merged.isPaymentSucces = true;
+
   let verified = null;
-  const vr = await kk.verifyTransaction(transactionId);
-  verified = vr && String(vr.status || '').toUpperCase() === 'SUCCESS' ? 'success' : (vr ? 'failed' : null);
-  const result = await applyKkiapayResult(order, 'transaction.success', transactionId, { isPaymentSucces: true }, verified);
+  if (transactionId) {
+    const vr = await kk.verifyTransaction(transactionId);
+    verified = vr && String(vr.status || '').toUpperCase() === 'SUCCESS' ? 'success' : (vr ? 'failed' : null);
+  }
+  const result = await applyKkiapayResult(order, 'transaction.success', transactionId, merged, verified);
   logKkiapayEvent({ status: 'client-confirm', orderNumber, transactionId, result });
   return res.json({ success: true, ...result });
 });
