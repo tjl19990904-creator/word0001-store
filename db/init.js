@@ -6,9 +6,18 @@ const bcrypt = require('bcryptjs');
 // Render's filesystem is ephemeral unless a persistent disk is mounted. When
 // one is configured, point DATA_DIR at its mount path; local development keeps
 // using the repository's data directory by default.
-const dataDir = process.env.DATA_DIR
-  ? path.resolve(process.env.DATA_DIR)
-  : path.join(__dirname, '..', 'data');
+// 生产环境强制使用源码目录之外的持久盘 /var/data：Render 每次部署会重建
+// /opt/render/project/src，任何放在 src 内的数据都会被冲掉。旧的 DATA_DIR 值
+// (/opt/render/project/src/data) 一律忽略，避免代码读错位置。本地开发仍用仓库 data/。
+const LEGACY_DATA_DIR = '/opt/render/project/src/data';
+const rawEnvDir = process.env.DATA_DIR || '';
+// 旧路径（含 Windows path.resolve 带盘符的形式）一律视为无效
+const isLegacy = rawEnvDir.replace(/\\/g, '/').endsWith('/opt/render/project/src/data') ||
+                 rawEnvDir.replace(/\\/g, '/') === '/opt/render/project/src/data';
+const envDir = rawEnvDir ? path.resolve(rawEnvDir) : '';
+const dataDir = (process.env.NODE_ENV === 'production')
+  ? ((envDir && !isLegacy) ? envDir : '/var/data')
+  : (envDir || path.join(__dirname, '..', 'data'));
 const dbFile = path.join(dataDir, 'store.json');
 
 // Ensure data directory exists
@@ -222,6 +231,9 @@ const dbWrapper = {
 
   // Raw access to db object
   raw: db,
+
+  // 实际使用的数据目录（供后台诊断显示，避免读环境变量显示成旧路径）
+  dataDir,
 
   // Save
   save,

@@ -433,9 +433,7 @@ router.post('/system/store-restore', requireAuth, (req, res) => {
     });
   }
 
-  const restoreDir = process.env.DATA_DIR
-    ? path.resolve(process.env.DATA_DIR)
-    : path.join(__dirname, '..', 'data');
+  const restoreDir = db.dataDir;
   if (!fs.existsSync(restoreDir)) fs.mkdirSync(restoreDir, { recursive: true });
   const backupPath = path.join(restoreDir, 'pre-restore-' + Date.now() + '.json');
   fs.writeFileSync(backupPath, JSON.stringify({
@@ -1536,10 +1534,8 @@ router.post('/system/recover-overwritten-orders', requireAuth, (req, res) => {
 
 // ===== 诊断：列出持久盘上的数据备份文件（只读，不改动任何数据） =====
 router.get('/system/data-backups', requireAuth, (req, res) => {
-  const dataDir = process.env.DATA_DIR
-    ? path.resolve(process.env.DATA_DIR)
-    : path.join(__dirname, '..', 'data');
-  const files = fs.readdirSync(dataDir).filter(f => f.endsWith('.json'));
+  const dataDir = db.dataDir;
+  const files = fs.existsSync(dataDir) ? fs.readdirSync(dataDir).filter(f => f.endsWith('.json')) : [];
   const list = files.map(f => {
     const fp = path.join(dataDir, f);
     try {
