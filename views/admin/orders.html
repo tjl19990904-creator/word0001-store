@@ -101,6 +101,10 @@
       const stored = Number(o && o.pay_amount_xof || 0);
       return (stored > 0 ? stored : Math.round((Number(o && o.total) || 0) * USD_TO_XOF)).toLocaleString() + ' XOF';
     };
+    // 未完成付款订单：客户打开支付但未真正付款（payment_confirmed=0 且仍待付款）。
+    // 只做视觉区分，订单仍全部保留显示。
+    const isIncomplete = o => Number(o.payment_confirmed) === 0 &&
+      (o.payment_status === 'pending' || o.payment_status === 'unpaid');
     const escHtml = v => String(v === undefined || v === null ? '' : v)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -153,6 +157,13 @@
         <div class="stat-icon warning">&#128722;</div>
         <div class="stat-label">订单总数</div>
         <div class="stat-value">${summary.orderCount || 0}</div>
+        <div style="font-size:11px;color:#64748b;font-weight:400;margin-top:2px;">有效 ${(summary.orderCount || 0) - (summary.unpaidIncompleteCount || 0)} 笔</div>
+      </div>
+      <div class="stat-card" style="border-left:4px solid #d92d20;">
+        <div class="stat-icon" style="background:#fee4e2;color:#b42318;">&#9888;</div>
+        <div class="stat-label" style="color:#b42318;">未完成付款（未计入有效）</div>
+        <div class="stat-value" style="color:#b42318;">${summary.unpaidIncompleteCount || 0}</div>
+        <div style="font-size:11px;color:#b42318;font-weight:400;margin-top:2px;">客户打开支付但未付款</div>
       </div>
       <div class="stat-card">
         <div class="stat-icon info">&#128640;</div>
@@ -172,8 +183,8 @@
       tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#999;padding:30px;">暂无订单。</td></tr>';
     } else {
       tbody.innerHTML = orders.map(o => `
-        <tr>
-          <td><strong>${escHtml(o.order_number)}</strong>${o.order_type === 'recharge' ? '<br><span style="font-size:11px;color:#8b6b1f;">游戏充值</span>' : ''}${o.payment_method ? `<br><span style="font-size:11px;color:#64748b;">渠道：${escHtml(o.payment_method)}</span>` : ''}</td>
+        <tr${isIncomplete(o) ? ' style="background:#fff5f5;"' : ''}>
+          <td><strong>${escHtml(o.order_number)}</strong>${isIncomplete(o) ? '<br><span style="display:inline-block;margin-top:3px;padding:1px 6px;background:#fee4e2;color:#b42318;border-radius:3px;font-size:11px;font-weight:600;">未完成付款</span>' : ''}${o.order_type === 'recharge' ? '<br><span style="font-size:11px;color:#8b6b1f;">游戏充值</span>' : ''}${o.payment_method ? `<br><span style="font-size:11px;color:#64748b;">渠道：${escHtml(o.payment_method)}</span>` : ''}</td>
           <td>${o.recharge_player_name || o.customer_name || '—'}<br><span style="font-size:12px;color:#64748b;">${o.recharge_package_name || o.customer_email || ''}</span></td>
           <td>${new Date(o.created_at).toLocaleDateString()}</td>
           <td>
@@ -188,16 +199,18 @@
       `).join('');
     }
 
-    // 本页合计：美元与西非法郎各自独立累加（USD 合计美元字段，XOF 合计每笔订单的 XOF 值），
-    // 两个币种分开计算与展示，绝不交叉相加。
-    const pageTotalUsd = orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
-    const pageTotalXof = orders.reduce((sum, o) => {
+    // 本页合计：未完成付款的订单不计入有效金额（客户未真正付款）。
+    // 美元与西非法郎各自独立累加，两个币种分开计算与展示，绝不交叉相加。
+    const validOrders = orders.filter(o => !isIncomplete(o));
+    const incompleteCountThisPage = orders.length - validOrders.length;
+    const pageTotalUsd = validOrders.reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+    const pageTotalXof = validOrders.reduce((sum, o) => {
       const stored = Number(o && o.pay_amount_xof || 0);
       return sum + (stored > 0 ? stored : Math.round((Number(o && o.total) || 0) * USD_TO_XOF));
     }, 0);
     document.getElementById('orders-total').innerHTML = `
       <tr style="background:#f8fafc;font-weight:700;">
-        <td colspan="3" style="text-align:right;">本页合计（${orders.length} 笔）</td>
+        <td colspan="3" style="text-align:right;">本页合计（${validOrders.length} 笔有效${incompleteCountThisPage ? `，${incompleteCountThisPage} 笔未完成付款未计入` : ''}）</td>
         <td>${usd(pageTotalUsd)}<br><span style="font-size:12px;color:#0d9488;">${pageTotalXof.toLocaleString()} XOF</span></td>
         <td colspan="3"></td>
       </tr>

@@ -143,19 +143,24 @@ router.get('/dashboard', requireAuth, (req, res) => {
   const allOrders = db.findAll('orders');
   const today = new Date().toISOString().slice(0, 10);
   const isToday = order => String(order.created_at || '').slice(0, 10) === today;
+  // 未完成付款：客户打开支付但未真正付款（payment_confirmed=0 且仍待付款），不计入有效订单/金额。
+  const isIncompleteOrder = order => Number(order.payment_confirmed) === 0 &&
+    (order.payment_status === 'pending' || order.payment_status === 'unpaid');
+  const validOrders = allOrders.filter(o => !isIncompleteOrder(o));
   const paidOrders = allOrders.filter(order => order.payment_status === 'paid');
   const rechargeOrders = allOrders.filter(order => order.order_type === 'recharge');
 
-  // 游戏后台只关心充值订单与订单总额；历史订单同样计入总额。
+  // 金额与笔数统计只计有效订单，未完成付款单独统计。
   const stats = {
-    totalOrders: allOrders.length,
-    rechargeOrders: rechargeOrders.length,
-    totalRevenue: allOrders.reduce((sum, order) => sum + (Number(order.total) || 0), 0),
+    totalOrders: validOrders.length,
+    unpaidIncomplete: allOrders.length - validOrders.length,
+    rechargeOrders: rechargeOrders.filter(o => !isIncompleteOrder(o)).length,
+    totalRevenue: validOrders.reduce((sum, order) => sum + (Number(order.total) || 0), 0),
     paidRevenue: paidOrders.reduce((sum, order) => sum + (Number(order.total) || 0), 0),
-    todayRevenue: allOrders.filter(isToday).reduce((sum, order) => sum + (Number(order.total) || 0), 0),
-    todayOrders: allOrders.filter(isToday).length,
+    todayRevenue: validOrders.filter(isToday).reduce((sum, order) => sum + (Number(order.total) || 0), 0),
+    todayOrders: validOrders.filter(isToday).length,
     kkiapayPaid: allOrders.filter(o => o.payment_method === 'kkiapay' && o.payment_status === 'paid').length,
-    kkiapayTotal: allOrders.filter(o => o.payment_method === 'kkiapay').length,
+    kkiapayTotal: validOrders.filter(o => o.payment_method === 'kkiapay').length,
     totalPlayers: db.findAll('players').length,
     totalCoins: db.findAll('players').reduce((sum, player) => sum + (Number(player.coins) || 0), 0)
   };
@@ -709,12 +714,23 @@ router.get('/orders', requireAuth, (req, res) => {
   const today = new Date().toISOString().slice(0, 10);
   const summary = {
     orderCount: allOrders.length,
+    // 未完成付款订单：客户点开支付但未真正付款（payment_confirmed=0 且仍待付款）。
+    // 这些订单保留在列表中（不删不隐藏），但需与真实订单区分统计。
+    unpaidIncompleteCount: allOrders.filter(order =>
+      Number(order.payment_confirmed) === 0 &&
+      (order.payment_status === 'pending' || order.payment_status === 'unpaid')).length,
     rechargeCount: allOrders.filter(order => order.order_type === 'recharge').length,
-    totalAmount: allOrders.reduce((sum, order) => sum + (Number(order.total) || 0), 0),
+    // 金额汇总只计有效订单，未完成付款（payment_confirmed=0 且仍待付款）不计入。
+    totalAmount: allOrders.filter(order => !(
+      Number(order.payment_confirmed) === 0 &&
+      (order.payment_status === 'pending' || order.payment_status === 'unpaid')
+    )).reduce((sum, order) => sum + (Number(order.total) || 0), 0),
     paidAmount: allOrders.filter(order => order.payment_status === 'paid')
       .reduce((sum, order) => sum + (Number(order.total) || 0), 0),
-    todayAmount: allOrders.filter(order => String(order.created_at || '').slice(0, 10) === today)
-      .reduce((sum, order) => sum + (Number(order.total) || 0), 0)
+    todayAmount: allOrders.filter(order =>
+      String(order.created_at || '').slice(0, 10) === today &&
+      !(Number(order.payment_confirmed) === 0 && (order.payment_status === 'pending' || order.payment_status === 'unpaid'))
+    ).reduce((sum, order) => sum + (Number(order.total) || 0), 0)
   };
 
   renderAdmin(res, 'orders.html', {
