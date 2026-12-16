@@ -608,6 +608,31 @@
       "recharge_player_name": "Warrior2EA2FA01",
       "pay_amount_xof": 6000,
       "kkiapay_mode": "live"
+    },
+    {
+      "id": 26,
+      "order_number": "FB-1797434584934-39AE18",
+      "customer_id": null,
+      "customer_email": "",
+      "customer_name": "WarriorFEB8C309",
+      "subtotal": 68,
+      "tax": 0,
+      "total": 68,
+      "status": "pending",
+      "payment_status": "pending",
+      "payment_method": "kkiapay",
+      "payment_account_id": 10,
+      "notes": "数据恢复：依据线上后台记录补回。",
+      "created_at": "2026-12-16T15:23:04.934Z",
+      "updated_at": "2026-12-16T15:23:04.934Z",
+      "order_type": "recharge",
+      "recharge_package_id": "football",
+      "recharge_package_name": "足球训练充值",
+      "recharge_coins": 680,
+      "recharge_pay_method": "kkiapay",
+      "recharge_player_name": "WarriorFEB8C309",
+      "pay_amount_xof": 40800,
+      "kkiapay_mode": "live"
     }
   ],
   "payment_events": [
@@ -637,7 +662,7 @@
     }
   ],
   "counters": {
-    "orders": 25,
+    "orders": 26,
     "payment_events": 3
   }
 }
