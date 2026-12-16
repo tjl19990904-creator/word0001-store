@@ -544,9 +544,9 @@ function ensureLiveStripeDefaultAccount() {
     return false;
   }
 
-  // GOESPAY replaced Stripe as the primary channel. Never let this self-heal
-  // routine take the default flag back or re-enable a retired Stripe account.
-  if (db.payment_accounts.some(account => account.type === 'goespays' && account.status === 'active')) {
+  // Kkiapay is the primary channel now (GOESPAY retired). Never let this
+  // self-heal routine take the default flag back from an active Kkiapay account.
+  if (db.payment_accounts.some(account => account.type === 'kkiapay' && account.status === 'active')) {
     return false;
   }
 
@@ -687,8 +687,39 @@ function selfHealOverwrittenData() {
 
 // Run seed and reconstruct the environment-managed Live Stripe account after ephemeral restarts.
 seedData();
+// 一次性整理支付账号：清理重复 id 记录、确保 Kkiapay 为默认通道。
+// 用 settings 标记只执行一次，不碰任何订单。
+function normalizePaymentAccountsForKkiapay() {
+  if (db.settings.payment_accounts_kkiapay_primary_v1) return;
+  let changed = false;
+
+  // 1) 清理重复 id（保留首次出现的那条），避免后台列表出现两条相同 id。
+  const seen = new Set();
+  const cleaned = [];
+  for (const acc of (db.payment_accounts || [])) {
+    const key = Number(acc.id);
+    if (seen.has(key)) { changed = true; continue; }
+    seen.add(key); cleaned.push(acc);
+  }
+  if (changed) db.payment_accounts = cleaned;
+
+  // 2) 有 active 的 Kkiapay 账号时，设为唯一默认。
+  const kk = (db.payment_accounts || []).find(a => a.type === 'kkiapay' && a.status === 'active');
+  if (kk) {
+    (db.payment_accounts || []).forEach(a => {
+      const want = a.id === kk.id ? 1 : 0;
+      if (Number(a.is_default) !== want) { a.is_default = want; changed = true; }
+    });
+  }
+
+  db.settings.payment_accounts_kkiapay_primary_v1 = { at: new Date().toISOString(), kkiapayId: kk && kk.id };
+  if (changed) save();
+  return changed;
+}
+
 ensureLiveStripeDefaultAccount();
 selfHealOverwrittenData();
+normalizePaymentAccountsForKkiapay();
 
 // Also expose the self-heal routine so admin and checkout routes can restore the
 // account on demand. This keeps the Live Stripe default account intact even if it
