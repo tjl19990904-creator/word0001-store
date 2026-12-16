@@ -144,7 +144,8 @@ const airwallexRoutes = require('./routes/airwallex');
 const cashappRoutes = require('./routes/cashapp');
 const payRoutes = require('./routes/pay');
 
-app.use('/payment', require('./routes/goespays'));
+// GOESPAY 渠道已停用（与 Kkiapay 重复）：不再挂载其支付/回调路由。
+// app.use('/payment', require('./routes/goespays'));
 app.use('/payment', stripeRoutes);
 app.use('/payment', airwallexRoutes);
 app.use('/payment', cashappRoutes);
@@ -154,7 +155,8 @@ app.use('/account', accountRoutes);
 app.use('/', require('./routes/football'));
 // 游戏页与模拟充值优先于旧商城首页；其余商城路由保留兼容。
 app.use('/', require('./routes/game'));
-app.use('/', storeRoutes);
+// 旧商城（products/cart/checkout）已下线：当前主页为游戏充值，商城路由不再挂载。
+// app.use('/', storeRoutes);
 app.use('/admin', adminRoutes);
 app.use('/api', apiRoutes);
 

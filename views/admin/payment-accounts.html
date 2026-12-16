@@ -33,7 +33,7 @@
               <div class="form-group">
                 <label>类型 *</label>
                 <select name="type" id="add-type" onchange="toggleConfigFields('add')">
-                  <option value="goespays">GOESPAY（优先收款）</option>
+                  <option value="kkiapay" selected>Kkiapay（优先收款）</option>
                   <option value="zalopay">ZaloPay（越南）</option>
                   <option value="paypal">PayPal</option>
                   <option value="stripe">Stripe</option>
@@ -427,85 +427,36 @@
             </div>
 
             <!-- GOESPAY Config -->
-            <div id="add-goespays-config" class="config-section" style="display:none;">
+            <div id="add-kkiapay-config" class="config-section" style="display:none;">
               <div style="background:#f0f7ff;border:1px solid #9dc4f0;border-radius:8px;padding:12px;margin-bottom:12px;color:#24405f;font-size:13px;line-height:1.7;">
-                <strong>GOESPAY 接入方式</strong><br>
-                ① <strong>支付链接模式</strong>：把 GOESPAY 后台生成的收款链接填入下方，客户点击后跳转到 GOESPAY 完成付款，订单保持“待付款”，回调或人工确认后转为已付款。<br>
-                ② <strong>API 模式</strong>：账户开通商户 API 后填写 API 地址、密钥与商户号，系统会按订单金额自动创建收款。<br>
-                回调地址：<code id="gp-callback-hint">https://word0001.com/payment/goespays/webhook</code>；验签方式：HMAC-SHA256（原始请求体 + 共享密钥）。
+                <strong>Kkiapay（优先收款通道）</strong><br>
+                回调地址：<code>https://word0001.com/payment/kkiapay/webhook</code><br>
+                在 Kkiapay 商户后台把此地址设为 Webhook，并设置一个 secret；下方填入相同的 secret 与公钥。
               </div>
               <div class="form-row">
                 <div class="form-group">
                   <label>接入模式</label>
-                  <select name="gpay_mode">
-                    <option value="link">支付链接模式（无需 API）</option>
-                    <option value="api">API 模式（商户接口）</option>
+                  <select name="kk_sandbox">
+                    <option value="live" selected>正式模式（生产）</option>
+                    <option value="sandbox">沙盒模式（测试）</option>
                   </select>
                 </div>
                 <div class="form-group">
                   <label>结算货币</label>
-                  <select name="gpay_currency">
-                    <option value="USD">USD - 美元</option>
-                    <option value="EUR">EUR - 欧元</option>
-                    <option value="XOF">XOF - 西非法郎</option>
-                    <option value="XAF">XAF - 中非法郎</option>
-                    <option value="NGN">NGN - 奈拉</option>
-                  </select>
+                  <input type="text" name="kk_currency" value="XOF" placeholder="XOF">
                 </div>
               </div>
               <div class="form-group">
-                <label>GOESPAY 收款链接（支付链接模式必填）</label>
-                <input type="text" name="gpay_payment_link" placeholder="https://goespay.io/pay/xxxx">
+                <label>Public Key（公钥）</label>
+                <input type="text" name="kk_public_key" placeholder="Kkiapay 公钥">
               </div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label>API 地址（API 模式必填）</label>
-                  <input type="text" name="gpay_base_url" placeholder="https://api.goespay.io">
-                </div>
-                <div class="form-group">
-                  <label>创建收款路径</label>
-                  <input type="text" name="gpay_create_path" placeholder="/v1/payments">
-                </div>
+              <div class="form-group">
+                <label>Webhook 密钥（必填）</label>
+                <input type="text" name="kk_webhook_secret" placeholder="与 Kkiapay 后台一致">
               </div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label>API Key（API 模式必填）</label>
-                  <input type="text" name="gpay_api_key" placeholder="GOESPAY API Key">
-                </div>
-                <div class="form-group">
-                  <label>商户号 Merchant ID</label>
-                  <input type="text" name="gpay_merchant_id" placeholder="GOESPAY 商户号">
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label>回调签名密钥</label>
-                  <input type="text" name="gpay_webhook_secret" placeholder="用于 HMAC-SHA256 验签的共享密钥">
-                </div>
-                <div class="form-group">
-                  <label>签名请求头</label>
-                  <input type="text" name="gpay_signature_header" placeholder="x-goespay-signature">
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label>鉴权请求头</label>
-                  <input type="text" name="gpay_auth_header" placeholder="Authorization">
-                </div>
-                <div class="form-group">
-                  <label>鉴权前缀</label>
-                  <input type="text" name="gpay_auth_scheme" placeholder="Bearer">
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="form-group">
-                  <label>支付成功返回路径</label>
-                  <input type="text" name="gpay_return_path" placeholder="/payment/goespays/return">
-                </div>
-                <div class="form-group">
-                  <label>取消返回路径</label>
-                  <input type="text" name="gpay_cancel_path" placeholder="/checkout">
-                </div>
+              <div class="form-group">
+                <label>回调路径</label>
+                <input type="text" name="kk_callback_path" value="/payment/kkiapay/webhook">
               </div>
             </div>
 
@@ -741,7 +692,8 @@
               <div class="form-group">
                 <label>类型 *</label>
                 <select name="type" id="edit-type" onchange="toggleEditConfig(this.value)">
-                  <option value="goespays" ${acc.type === 'goespays' ? 'selected' : ''}>GOESPAY（优先收款）</option>
+                  <option value="kkiapay" ${acc.type === 'kkiapay' ? 'selected' : ''}>Kkiapay（优先收款）</option>
+                  <option value="goespays" ${acc.type === 'goespays' ? 'selected' : ''}>GOESPAY（已停用，历史兼容）</option>
                   <option value="zalopay" ${acc.type === 'zalopay' ? 'selected' : ''}>ZaloPay（越南）</option>
                   <option value="paypal" ${acc.type === 'paypal' ? 'selected' : ''}>PayPal</option>
                   <option value="stripe" ${acc.type === 'stripe' ? 'selected' : ''}>Stripe</option>
