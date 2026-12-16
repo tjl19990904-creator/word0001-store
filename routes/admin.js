@@ -984,7 +984,8 @@ router.post('/payment-accounts/create', requireAuth, (req, res) => {
     gpay_merchant_id, gpay_webhook_secret, gpay_signature_header, gpay_auth_header,
     gpay_auth_scheme, gpay_payment_link, gpay_return_path, gpay_cancel_path,
     zp_app_id, zp_key1, zp_key2, zp_endpoint, zp_callback_url, zp_return_url,
-    zp_currency, zp_mode, zp_app_user
+    zp_currency, zp_mode, zp_app_user,
+    kk_sandbox, kk_currency, kk_public_key, kk_webhook_secret, kk_callback_path
   } = req.body;
   const type = normalizePaymentAccountType(typeInput);
 
@@ -1092,6 +1093,14 @@ router.post('/payment-accounts/create', requireAuth, (req, res) => {
       currency: String(zp_currency || 'VND').toUpperCase(),
       mode: zp_mode === 'live' ? 'live' : 'sandbox',
       app_user: zp_app_user || 'word0001'
+    };
+  } else if (type === 'kkiapay') {
+    config = {
+      sandbox: kk_sandbox === 'sandbox',
+      currency: String(kk_currency || 'XOF').toUpperCase(),
+      public_key: kk_public_key || '',
+      webhook_secret: kk_webhook_secret || '',
+      callback_path: kk_callback_path || '/payment/kkiapay/webhook'
     };
   } else if (type === 'other') {
     config = { merchant_id: merchant_id || '', api_key: api_key || '', extra: other_config || '' };
@@ -1128,7 +1137,8 @@ router.post('/payment-accounts/:id/update', requireAuth, (req, res) => {
     gpay_merchant_id, gpay_webhook_secret, gpay_signature_header, gpay_auth_header,
     gpay_auth_scheme, gpay_payment_link, gpay_return_path, gpay_cancel_path,
     zp_app_id, zp_key1, zp_key2, zp_endpoint, zp_callback_url, zp_return_url,
-    zp_currency, zp_mode, zp_app_user
+    zp_currency, zp_mode, zp_app_user,
+    kk_sandbox, kk_currency, kk_public_key, kk_webhook_secret, kk_callback_path
   } = req.body;
   const type = normalizePaymentAccountType(typeInput);
 
@@ -1236,6 +1246,14 @@ router.post('/payment-accounts/:id/update', requireAuth, (req, res) => {
       currency: String(zp_currency || 'VND').toUpperCase(),
       mode: zp_mode === 'live' ? 'live' : 'sandbox',
       app_user: zp_app_user || 'word0001'
+    };
+  } else if (type === 'kkiapay') {
+    config = {
+      sandbox: kk_sandbox === 'sandbox',
+      currency: String(kk_currency || 'XOF').toUpperCase(),
+      public_key: kk_public_key || '',
+      webhook_secret: kk_webhook_secret || '',
+      callback_path: kk_callback_path || '/payment/kkiapay/webhook'
     };
   } else if (type === 'other') {
     config = { merchant_id: merchant_id || '', api_key: api_key || '', extra: other_config || '' };

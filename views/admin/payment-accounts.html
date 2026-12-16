@@ -1094,6 +1094,40 @@
               </div>
             </div>
 
+            <div id="edit-kkiapay" class="edit-config" style="${acc.type === 'kkiapay' ? '' : 'display:none;'}">
+              <div style="background:#f0f7ff;border:1px solid #9dc4f0;border-radius:8px;padding:12px;margin-bottom:12px;color:#24405f;font-size:13px;line-height:1.7;">
+                Kkiapay 为游戏充值收款通道。回调地址为 <code>https://word0001.com/payment/kkiapay/webhook</code>。
+                下方「Webhook 密钥」需与 Kkiapay 后台设置的密钥一致（Kkiapay 商户后台 → Developers / Webhooks，把回调地址填到 Kkiapay，并设置一个 secret；或用你的 API Secret）。
+                Kkiapay 回调时会带 <code>x-kkiapay-secret</code> 请求头，本网站用它验签，一致才自动确认付款。<strong>不填会导致回调被拒绝、订单一直是待付款。</strong>
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label>接入模式</label>
+                  <select name="kk_sandbox">
+                    <option value="live" ${!config.sandbox ? 'selected' : ''}>正式模式（生产）</option>
+                    <option value="sandbox" ${config.sandbox ? 'selected' : ''}>沙盒模式（测试）</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>结算货币</label>
+                  <input type="text" name="kk_currency" value="${config.currency || 'XOF'}" placeholder="XOF">
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Public Key（公钥）</label>
+                <input type="text" name="kk_public_key" value="${config.public_key || ''}" placeholder="Kkiapay 公钥">
+              </div>
+              <div class="form-group">
+                <label>Webhook 密钥（必填，用于回调自动确认）</label>
+                <input type="text" name="kk_webhook_secret" value="${config.webhook_secret || ''}" placeholder="与 Kkiapay 后台设置的 secret 一致">
+                <small style="color:#999;">必须与 Kkiapay 后台 Webhook 的 secret 完全一致，付款成功后订单才会自动变为已付款。</small>
+              </div>
+              <div class="form-group">
+                <label>回调路径</label>
+                <input type="text" name="kk_callback_path" value="${config.callback_path || '/payment/kkiapay/webhook'}">
+              </div>
+            </div>
+
             <div id="edit-goespays" class="edit-config" style="${acc.type === 'goespays' ? '' : 'display:none;'}">
               <div style="background:#f0f7ff;border:1px solid #9dc4f0;border-radius:8px;padding:12px;margin-bottom:12px;color:#24405f;font-size:13px;line-height:1.7;">
                 GOESPAY 为当前优先收款通道。回调地址 <code>https://word0001.com/payment/goespays/webhook</code>，HMAC-SHA256 验签。
