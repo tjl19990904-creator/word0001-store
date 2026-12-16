@@ -39,6 +39,31 @@ const defaultDb = {
   }
 };
 
+// 一次性迁移：从旧的源码内数据目录 (/opt/render/project/src/data) 迁到源码外 (/var/data)。
+// 仅当新目录没有 store.json、旧目录有数据时复制，避免任何订单在切换中丢失。
+(function migrateFromLegacyDataDir() {
+  const legacyDir = '/opt/render/project/src/data';
+  if (dataDir === path.resolve(legacyDir)) return; // 还在用旧目录，无需迁移
+  const legacyFile = path.join(legacyDir, 'store.json');
+  if (!fs.existsSync(dbFile) && fs.existsSync(legacyFile)) {
+    try {
+      fs.copyFileSync(legacyFile, dbFile);
+      // 一起迁走备份目录
+      const legacyBackups = path.join(legacyDir, 'backups');
+      if (fs.existsSync(legacyBackups)) {
+        const dst = path.join(dataDir, 'backups');
+        if (!fs.existsSync(dst)) fs.mkdirSync(dst, { recursive: true });
+        fs.readdirSync(legacyBackups).forEach(f => {
+          try { fs.copyFileSync(path.join(legacyBackups, f), path.join(dst, f)); } catch (e) {}
+        });
+      }
+      console.log('Migrated data from', legacyDir, 'to', dataDir);
+    } catch (e) {
+      console.error('Migration from legacy data dir failed:', e.message);
+    }
+  }
+})();
+
 // Load or initialize database
 let db;
 if (fs.existsSync(dbFile)) {

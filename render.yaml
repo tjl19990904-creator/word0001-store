@@ -5,7 +5,9 @@ services:
     plan: starter
     disk:
       name: word0001-store-data
-      mountPath: /opt/render/project/src/data
+      # 磁盘必须挂在源码目录之外：Render 每次部署会重建 /opt/render/project/src，
+      # 挂在 src 内的数据会被冲掉。/var/data 不受部署影响，数据真正持久。
+      mountPath: /var/data
       sizeGB: 1
     buildCommand: npm install
     startCommand: node server.js
@@ -17,7 +19,7 @@ services:
       - key: STRIPE_MODE
         value: live
       - key: DATA_DIR
-        value: /opt/render/project/src/data
+        value: /var/data
       - key: ENABLE_STORE_RESTORE
         value: "true"
     healthCheckPath: /
