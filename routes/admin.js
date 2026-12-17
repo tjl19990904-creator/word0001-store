@@ -794,15 +794,9 @@ router.get('/orders/:id/payment-status', requireAuth, (req, res) => {
 
 // Update order status
 router.post('/orders/:id/status', requireAuth, (req, res) => {
-  const { status } = req.body;
-
-  // 付款状态不允许后台手动修改：到账情况只由支付平台（Kkiapay）回调驱动、实时同步。
-  // 即使绕过前端直接提交 payment_status 也被忽略，防止人工干预到账数据。
-  const updateData = {};
-  if (status) updateData.status = status;
-
-  db.update('orders', parseInt(req.params.id), updateData);
-  res.redirect('/admin/orders/' + req.params.id);
+  // 本站为游戏充值，无发货流程；订单状态与到账状态均不允许后台手动修改。
+  // 状态由支付回调/系统内部流程驱动，此路由仅兼容旧链接，不再写入任何字段。
+  return res.redirect('/admin/orders/' + req.params.id + '?notice=status_no_manual');
 });
 
 // ===== Failed payment handling =====

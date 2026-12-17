@@ -26,22 +26,16 @@
             <!-- Failed payment handling -->
             <div id="payment-issue-card"></div>
 
-            <!-- Order Status Update -->
+            <!-- 付款状态：纯只读，由支付平台回调自动更新（本站为游戏充值，无发货流程） -->
             <div class="admin-card">
-              <div class="admin-card-header"><h3>订单状态</h3></div>
-              <form method="POST" action="/admin/orders/{{data.order.id}}/status" style="display:flex; gap:12px; flex-wrap:wrap;">
+              <div class="admin-card-header"><h3>付款状态</h3></div>
+              <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
                 <div class="form-group" style="flex:1; margin-bottom:0;">
-                  <label>订单状态</label>
-                  <select name="status" id="status-select"></select>
-                </div>
-                <div class="form-group" style="flex:1; margin-bottom:0;">
-                  <label>付款状态（由支付平台回调自动更新，不可手动修改）</label>
+                  <label>到账状态（由支付平台回调自动更新，不可手动修改）</label>
                   <div id="payment-status-readonly" style="padding:9px 12px;border:1px solid #d0d5dd;border-radius:6px;background:#f9fafb;font-weight:600;"></div>
                 </div>
-                <div style="display:flex; align-items:flex-end;">
-                  <button type="submit" class="btn-admin btn-admin-primary">更新</button>
-                </div>
-              </form>
+              </div>
+              <div style="font-size:12px;color:#667;margin-top:8px;">本站为游戏充值，无发货流程；到账状态完全由支付结果驱动，页面每 3 秒自动同步。</div>
             </div>
 
             <!-- Order Items -->
@@ -80,17 +74,6 @@
     const paymentAccount = {{data:json:paymentAccount}};
     const paymentLink = {{data:json:paymentLink}};
 
-    // 状态翻译映射
-    const statusMap = {
-      'pending': '待处理',
-      'processing': '处理中',
-      'shipped': '已发货',
-      'delivered': '已送达',
-      'cancelled': '已取消',
-      'in_transit': '运输中',
-      'returned': '已退回',
-      'out_for_delivery': '派送中'
-    };
     const payStatusMap = {
       'unpaid': '未付款',
       'pending': '待付款',
@@ -98,11 +81,6 @@
       'refunded': '已退款',
       'failed': '付款失败'
     };
-
-    // Status select
-    const statuses = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
-    const statusSelect = document.getElementById('status-select');
-    statusSelect.innerHTML = statuses.map(s => `<option value="${s}" ${order.status === s ? 'selected' : ''}>${statusMap[s] || s}</option>`).join('');
 
     // 付款状态：只读显示，由支付平台回调自动更新，不允许后台手动修改。
     const payStatusEl = document.getElementById('payment-status-readonly');
@@ -270,6 +248,7 @@
     const noticeMap = {
       marked_paid: ['已标记为已付款。', 'ok'],
       kkiapay_no_manual: ['到账状态由支付平台回调自动更新，后台不能手动标记。请在支付平台后台核对交易。', 'warn'],
+      status_no_manual: ['本站为游戏充值，无发货流程；订单状态由系统自动管理，后台不能手动修改。', 'warn'],
       cancelled: ['订单已取消。', 'ok'],
       already_paid: ['该订单已经是已付款状态，无需重复操作。', 'warn'],
       reference_required: ['请填写付款凭证号（银行流水号 / 交易号）后再标记已付款。', 'danger']
