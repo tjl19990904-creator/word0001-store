@@ -779,14 +779,28 @@ router.get('/orders/:id', requireAuth, (req, res) => {
   });
 });
 
+// 只读付款状态查询：供订单详情页实时轮询，支付平台回调到账后自动刷新。
+router.get('/orders/:id/payment-status', requireAuth, (req, res) => {
+  const order = db.findOne('orders', { id: parseInt(req.params.id, 10) });
+  if (!order) return res.status(404).json({ success: false });
+  res.set('Cache-Control', 'no-store');
+  return res.json({
+    success: true,
+    payment_status: order.payment_status,
+    kkiapay_transaction_id: order.kkiapay_transaction_id || '',
+    paid_at: order.paid_at || ''
+  });
+});
+
 // Update order status
 router.post('/orders/:id/status', requireAuth, (req, res) => {
-  const { status, payment_status } = req.body;
-  
+  const { status } = req.body;
+
+  // 付款状态不允许后台手动修改：到账情况只由支付平台（Kkiapay）回调驱动、实时同步。
+  // 即使绕过前端直接提交 payment_status 也被忽略，防止人工干预到账数据。
   const updateData = {};
   if (status) updateData.status = status;
-  if (payment_status) updateData.payment_status = payment_status;
-  
+
   db.update('orders', parseInt(req.params.id), updateData);
   res.redirect('/admin/orders/' + req.params.id);
 });
@@ -872,6 +886,10 @@ router.post('/orders/:id/payment/link', requireAuth, (req, res) => {
 router.post('/orders/:id/payment/mark-paid', requireAuth, (req, res) => {
   const order = db.findOne('orders', { id: parseInt(req.params.id) });
   if (!order) return res.redirect('/admin/orders');
+
+  // 到账状态只允许由支付平台回调/服务端复核写入，后台禁止任何手动标记。
+  // 保留该路由仅为兼容旧链接，不再执行任何写入。
+  return res.redirect('/admin/orders/' + order.id + '?notice=kkiapay_no_manual');
 
   const reference = String(req.body.reference || '').trim().slice(0, 160);
   const note = String(req.body.note || '').trim().slice(0, 500);

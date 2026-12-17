@@ -35,8 +35,8 @@
                   <select name="status" id="status-select"></select>
                 </div>
                 <div class="form-group" style="flex:1; margin-bottom:0;">
-                  <label>付款状态</label>
-                  <select name="payment_status" id="payment-select"></select>
+                  <label>付款状态（由支付平台回调自动更新，不可手动修改）</label>
+                  <div id="payment-status-readonly" style="padding:9px 12px;border:1px solid #d0d5dd;border-radius:6px;background:#f9fafb;font-weight:600;"></div>
                 </div>
                 <div style="display:flex; align-items:flex-end;">
                   <button type="submit" class="btn-admin btn-admin-primary">更新</button>
@@ -104,10 +104,40 @@
     const statusSelect = document.getElementById('status-select');
     statusSelect.innerHTML = statuses.map(s => `<option value="${s}" ${order.status === s ? 'selected' : ''}>${statusMap[s] || s}</option>`).join('');
 
-    // Payment select
-    const payStatuses = ['unpaid', 'pending', 'paid', 'refunded', 'failed'];
-    const paySelect = document.getElementById('payment-select');
-    paySelect.innerHTML = payStatuses.map(s => `<option value="${s}" ${order.payment_status === s ? 'selected' : ''}>${payStatusMap[s] || s}</option>`).join('');
+    // 付款状态：只读显示，由支付平台回调自动更新，不允许后台手动修改。
+    const payStatusEl = document.getElementById('payment-status-readonly');
+    function renderPayStatus(ps) {
+      if (!payStatusEl) return;
+      const label = payStatusMap[ps] || ps || '待付款';
+      const color = ps === 'paid' ? '#067647' : ps === 'failed' || ps === 'refunded' ? '#b42318' : '#b54708';
+      const bg = ps === 'paid' ? '#ecfdf3' : ps === 'failed' || ps === 'refunded' ? '#fef3f2' : '#fffaeb';
+      payStatusEl.innerHTML = '<span style="display:inline-block;padding:2px 10px;border-radius:4px;color:' + color + ';background:' + bg + ';">' + esc(label) + '</span>';
+    }
+    renderPayStatus(order.payment_status);
+
+    // 实时同步：定时从服务端拉取付款状态，支付平台（Kkiapay）回调到账后自动刷新显示，无需人工干预。
+    (function startAutoSync() {
+      const isKkiapay = String(order.payment_method || '').toLowerCase() === 'kkiapay';
+      const settled = ['paid', 'failed', 'refunded', 'cancelled'];
+      if (!isKkiapay || settled.indexOf(order.payment_status) > -1) return; // 已终结状态不再轮询
+      let ticks = 0;
+      const timer = setInterval(function () {
+        if (++ticks > 300) { clearInterval(timer); return; } // 最多轮询约10分钟
+        fetch('/admin/orders/' + order.id + '/payment-status', { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (!d || !d.success) return;
+            if (d.payment_status !== order.payment_status) {
+              order.payment_status = d.payment_status;
+              order.kkiapay_transaction_id = d.kkiapay_transaction_id || order.kkiapay_transaction_id;
+              order.paid_at = d.paid_at || order.paid_at;
+              renderPayStatus(order.payment_status);
+              // 状态变化时刷新整页，让付款处理卡片/摘要等全部同步
+              window.location.reload();
+            }
+          }).catch(function () {});
+      }, 3000);
+    })();
 
     // Order summary
     document.getElementById('order-summary').innerHTML = `
@@ -239,6 +269,7 @@
     // ===== 付款异常处理 =====
     const noticeMap = {
       marked_paid: ['已标记为已付款。', 'ok'],
+      kkiapay_no_manual: ['到账状态由支付平台回调自动更新，后台不能手动标记。请在支付平台后台核对交易。', 'warn'],
       cancelled: ['订单已取消。', 'ok'],
       already_paid: ['该订单已经是已付款状态，无需重复操作。', 'warn'],
       reference_required: ['请填写付款凭证号（银行流水号 / 交易号）后再标记已付款。', 'danger']
@@ -267,27 +298,15 @@
         let h = '<div class="admin-card" style="border-left:4px solid #f79009;">';
         h += '<div class="admin-card-header"><h3>付款处理（Kkiapay）</h3></div>';
         h += '<div style="font-size:13px;color:#475467;line-height:1.9;margin-bottom:12px;">';
-        h += '当前状态：<strong>' + esc(order.payment_status || '待付款') + '</strong>。请在 Kkiapay 后台 Transactions 按订单标识（partnerId：' + esc(order.order_number) + '）或交易号核对到账；确认后可在下方标记为已付款。<br>';
+        h += '当前状态：<strong>' + esc(order.payment_status || '待付款') + '</strong>。到账状态由 Kkiapay 支付结果回调自动更新，本页每 3 秒自动同步一次，到账后会自动刷新，无需也不会人工修改。<br>';
         h += '环境：' + esc(kkMode || 'live') + '；Kkiapay 交易号：' + esc(txnId || '待回调写入') + '<br>';
+        h += '如在 Kkiapay 后台确认已收款但本页长时间未更新，请检查回调配置（Webhook 密钥需与 Kkiapay 后台一致）。<br>';
         h += '</div>';
         h += '<a class="btn-admin btn-admin-secondary btn-admin-sm" href="' + kkUrl + '" target="_blank" rel="noopener">在 Kkiapay 查看交易</a> ';
-        h += '<button class="btn-admin btn-admin-primary btn-admin-sm" id="btn-manual">手动标记已付款</button> ';
         h += '<form method="POST" action="/admin/orders/' + order.id + '/payment/cancel" onsubmit="return confirm(\'确定取消该订单？\');" style="display:inline;">';
         h += '<button type="submit" class="btn-admin btn-admin-danger btn-admin-sm">取消订单</button></form>';
-        h += '<div id="manual-box" style="display:none;border-top:1px solid #eaecf0;padding-top:14px;">';
-        h += '<form method="POST" action="/admin/orders/' + order.id + '/payment/mark-paid">';
-        h += '<div class="form-group"><label>付款凭证号（必填）</label>';
-        h += '<input name="reference" required placeholder="Kkiapay 交易号 / 收款记录编号"></div>';
-        h += '<div class="form-group"><label>备注（选填）</label>';
-        h += '<input name="note" placeholder="例如：客户通过 Kkiapay 手机钱包支付"></div>';
-        h += '<button type="submit" class="btn-admin btn-admin-primary btn-admin-sm">确认标记为已付款</button>';
-        h += '</form></div></div>';
+        h += '</div>';
         host.innerHTML = h;
-        const mb = document.getElementById('btn-manual');
-        if (mb) mb.addEventListener('click', () => {
-          const box = document.getElementById('manual-box');
-          box.style.display = box.style.display === 'none' ? 'block' : 'none';
-        });
         return;
       }
 
@@ -303,7 +322,7 @@
       if (failed) {
         html += '<div style="background:#fef3f2;border:1px solid #fecdca;border-radius:8px;padding:14px 16px;margin-bottom:14px;">';
         html += '<div style="color:#b42318;font-weight:600;margin-bottom:6px;">' +
-          esc(order.payment_failure_message || '支付未完成（未记录具体原因，点击下方“同步 Stripe 状态”可获取）') + '</div>';
+          esc(order.payment_failure_message || '支付未完成（未记录具体原因，点击下方“从支付平台同步状态”可获取）') + '</div>';
         html += '<div style="font-size:13px;color:#7a271a;line-height:1.9;">';
         if (order.payment_failure_decline_code || order.payment_failure_code) {
           html += '错误代码：<strong>' + esc(order.payment_failure_decline_code || order.payment_failure_code) + '</strong><br>';
@@ -330,20 +349,11 @@
       html += '</div>';
 
       html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">';
-      html += '<button class="btn-admin btn-admin-secondary btn-admin-sm" id="btn-sync">同步 Stripe 状态</button>';
-      html += '<button class="btn-admin btn-admin-secondary btn-admin-sm" id="btn-manual">手动标记已付款</button>';
+      html += '<button class="btn-admin btn-admin-secondary btn-admin-sm" id="btn-sync">从支付平台同步状态</button>';
       html += '<form method="POST" action="/admin/orders/' + order.id + '/payment/cancel" onsubmit="return confirm(\'确定取消该订单？\');" style="display:inline;">';
       html += '<button type="submit" class="btn-admin btn-admin-danger btn-admin-sm">取消订单</button></form>';
       html += '</div>';
-
-      html += '<div id="manual-box" style="display:none;border-top:1px solid #eaecf0;padding-top:14px;">';
-      html += '<form method="POST" action="/admin/orders/' + order.id + '/payment/mark-paid">';
-      html += '<div class="form-group"><label>付款凭证号（必填）</label>';
-      html += '<input name="reference" required placeholder="银行流水号 / 交易号 / 收款记录编号"></div>';
-      html += '<div class="form-group"><label>备注（选填）</label>';
-      html += '<input name="note" placeholder="例如：客户通过银行转账支付"></div>';
-      html += '<button type="submit" class="btn-admin btn-admin-primary btn-admin-sm">确认标记为已付款</button>';
-      html += '</form></div>';
+      html += '<div style="font-size:12px;color:#667;">到账状态由支付平台回调自动更新，不支持后台手动标记。</div>';
 
       html += '<div id="issue-msg" style="display:none;margin-top:10px;font-size:13px;"></div>';
       html += '</div>';
@@ -409,12 +419,7 @@
           showMsg(error.message, '#b42318');
         }
         btn.disabled = false;
-        btn.textContent = '同步 Stripe 状态';
-      });
-
-      document.getElementById('btn-manual').addEventListener('click', () => {
-        const box = document.getElementById('manual-box');
-        box.style.display = box.style.display === 'none' ? 'block' : 'none';
+        btn.textContent = '从支付平台同步状态';
       });
 
       if (paymentLink) {
